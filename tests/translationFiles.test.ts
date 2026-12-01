@@ -34,6 +34,22 @@ describe('translation files', () => {
     expect(supportedCodes).toContain('hi');
   });
 
+  it('lists Simplified and Traditional Chinese as supported languages', () => {
+    expect(supportedCodes).toContain('zh-hans');
+    expect(supportedCodes).toContain('zh-hant');
+  });
+
+  it.each(['zh-hans.json', 'zh-hant.json'])('%s translates every key', (file) => {
+    const translations = read(file);
+    expect(referenceKeys.filter((key) => !translations[key]?.trim())).toEqual([]);
+    expect(Object.keys(translations).filter((key) => !(key in reference))).toEqual([]);
+  });
+
+  it.each(['zh-hans.json', 'zh-hant.json'])('%s leaves the twelve-languages line untouched', (file) => {
+    const key = referenceKeys.find((k) => k.startsWith('Sprout Track speaks twelve languages'))!;
+    expect(read(file)[key]).toBe(reference[key]);
+  });
+
   it.each(translationFiles)('%s covers every key in en.json', (file) => {
     const translations = read(file);
     expect(referenceKeys.filter((key) => !(key in translations))).toEqual([]);

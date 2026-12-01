@@ -10,5 +10,7 @@
   { "code": "pt-PT", "name": "Português (Portugal)", "abbreviation": "PT-PT" },
   { "code": "pt-BR", "name": "Português (Brasil)", "abbreviation": "PT-BR" },
   { "code": "ro", "name": "Română", "abbreviation": "RO" },
-  { "code": "hi", "name": "हिन्दी", "abbreviation": "HI" }
+  { "code": "hi", "name": "हिन्दी", "abbreviation": "HI" },
+  { "code": "zh-Hans", "name": "简体中文", "abbreviation": "ZH-HANS" },
+  { "code": "zh-Hant", "name": "繁體中文", "abbreviation": "ZH-HANT" }
 ]
