@@ -123,7 +123,7 @@ With focus on a day cell:
 |-----|--------|
 | `ArrowLeft` / `ArrowRight` | Previous / next day |
 | `ArrowUp` / `ArrowDown` | Same weekday in the previous / next week |
-| `Home` / `End` | First / last day of the focused week |
+| `Home` / `End` | First / last day of the focused week (per the family's **Week Starts On** setting) |
 | `PageUp` / `PageDown` | Same day in the previous / next month (clamped to month length) |
 | `Enter` / `Space` | Select the focused date (native button activation) |
 

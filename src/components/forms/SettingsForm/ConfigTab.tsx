@@ -21,6 +21,7 @@ import { useLocalization } from '@/src/context/localization';
 import { useTimezone } from '@/app/context/timezone';
 import { Settings } from '@/app/api/types';
 import { DateFormatSetting, TimeFormatSetting } from '@/src/utils/dateFormat';
+import { WeekStartSetting, resolveWeekStart } from '@/src/utils/weekStart';
 import SleepLocationManager from './SleepLocationManager';
 import FoodManager from './FoodManager';
 
@@ -91,12 +92,13 @@ export default function ConfigTab({
 }: ConfigTabProps) {
   const { t } = useLocalization();
   const router = useRouter();
-  const { setDateTimeFormats } = useTimezone();
+  const { setDateTimeFormats, setWeekStart } = useTimezone();
   const id = React.useId();
   const familyNameId = `${id}-family-name`;
   const familySlugId = `${id}-family-slug`;
   const dateFormatId = `${id}-date-format`;
   const timeFormatId = `${id}-time-format`;
+  const weekStartId = `${id}-week-start`;
 
   return (
     <div className="space-y-6">
@@ -372,6 +374,24 @@ export default function ConfigTab({
               <SelectContent>
                 <SelectItem value="12h">{t('12-hour')} (1:30 PM)</SelectItem>
                 <SelectItem value="24h">{t('24-hour')} (13:30)</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Label className="form-label" htmlFor={weekStartId}>{t('Week Starts On')}</Label>
+            <Select
+              value={resolveWeekStart((settings as any)?.weekStart)}
+              onValueChange={(value) => {
+                onSettingsChange({ weekStart: value } as any);
+                setWeekStart(value as WeekStartSetting);
+              }}
+            >
+              <SelectTrigger id={weekStartId}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="SUNDAY">{t('Sunday')}</SelectItem>
+                <SelectItem value="MONDAY">{t('Monday')}</SelectItem>
               </SelectContent>
             </Select>
           </div>
