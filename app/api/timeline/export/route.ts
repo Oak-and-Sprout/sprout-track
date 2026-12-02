@@ -617,7 +617,9 @@ async function handleGet(req: NextRequest, authContext: AuthResult) {
     }
 
     // CSV format (default)
-    const csvContent = objectArrayToCsv(rows);
+    // UTF-8 BOM: without it Excel reads the file as Windows-1252 and garbles
+    // emoji and accented text in names and notes (#313)
+    const csvContent = '\uFEFF' + objectArrayToCsv(rows);
     const filename = `activity-log-${babyName}-${dateStr}.csv`;
 
     return new NextResponse(csvContent, {

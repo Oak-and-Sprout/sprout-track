@@ -110,6 +110,24 @@ describe('timeline export route', () => {
   });
 });
 
+describe('timeline export route — CSV encoding (#313)', () => {
+  it('starts the CSV with a UTF-8 BOM so Excel does not garble non-ASCII text', async () => {
+    const response = await GET(exportRequest('csv', 'en') as any);
+    const bytes = new Uint8Array(await response.arrayBuffer());
+
+    expect(Array.from(bytes.subarray(0, 3))).toEqual([0xef, 0xbb, 0xbf]);
+    // The BOM is a prefix, not part of the first header
+    expect(new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes).startsWith('\uFEFF"Date","Time"')).toBe(true);
+  });
+
+  it('does not add a BOM to the XLSX export', async () => {
+    const response = await GET(exportRequest('xlsx', 'en') as any);
+    const bytes = new Uint8Array(await response.arrayBuffer());
+
+    expect(Array.from(bytes.subarray(0, 2))).toEqual([0x50, 0x4b]); // "PK" zip signature
+  });
+});
+
 describe('timeline export route — food logs (#313)', () => {
   const foodLog = (overrides: Record<string, unknown>) => ({
     babyId: 'baby-1',
