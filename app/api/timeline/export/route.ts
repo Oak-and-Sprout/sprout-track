@@ -5,6 +5,7 @@ import { withAuthContext, AuthResult } from '../../utils/auth';
 import { toUTC, formatForResponse } from '../../utils/timezone';
 import { objectArrayToCsv } from '../../utils/csv-export';
 import { legacyOzToLb } from '@/src/utils/weightUnits';
+import { FOOD_ENJOYMENT_LABELS, buildFoodItemsDisplay, expandFoodItems, formatFoodItemDetail } from '@/src/utils/foodLogUtils';
 import * as ExcelJS from 'exceljs';
 import { readFileSync } from 'fs';
 import { join } from 'path';
@@ -164,6 +165,7 @@ function getAmount(activity: any, type: string): string {
       }
       return activity.value != null ? String(activity.value) : '';
     case 'breast-milk-adjustment':
+    case 'food':
       return activity.amount != null ? String(activity.amount) : '';
     default:
       return '';
@@ -176,6 +178,7 @@ function getUnit(activity: any, type: string): string {
     case 'pump':
     case 'medicine':
     case 'breast-milk-adjustment':
+    case 'food':
       return activity.unitAbbr || '';
     case 'measurement':
       if (activity.type === 'WEIGHT' && (activity.unit || '').toLowerCase().trim() === 'oz') {
@@ -227,13 +230,26 @@ function getDetails(activity: any, type: string, translations: Record<string, st
     case 'note':
       if (activity.category) parts.push(`${t('Category', translations)}: ${activity.category}`);
       break;
-    case 'food':
-      if (activity.food?.name) parts.push(activity.food.name);
-      if (activity.food?.commonAllergen) parts.push(t('Common allergen', translations));
-      if (activity.hadReaction) {
+    case 'food': {
+      // Multi-food meals have no `food` relation; their foods come from `foodItems` (#313)
+      const items: any[] = activity.foodItems?.length ? activity.foodItems : activity.food ? [activity.food] : [];
+      const multi = items.length > 1;
+      for (const item of items) {
+        // Per-food details only exist for multi-food meals; a single food uses the row's columns
+        const detail = multi ? formatFoodItemDetail(item, {
+          unit: abbr => abbr || '',
+          enjoyment: value => t(FOOD_ENJOYMENT_LABELS[value], translations),
+          reaction: t('Reaction', translations),
+        }) : '';
+        const label = item.name && detail ? `${item.name} (${detail})` : item.name || detail;
+        if (label) parts.push(label);
+      }
+      if (items.some(item => item.commonAllergen)) parts.push(t('Common allergen', translations));
+      if (activity.hadReaction && !(multi && items.some(item => item.hadReaction))) {
         parts.push(`${t('Reaction', translations)}${activity.reactionDescription ? `: ${activity.reactionDescription}` : ''}`);
       }
       break;
+    }
   }
   return parts.join('; ');
 }
@@ -503,6 +519,21 @@ async function handleGet(req: NextRequest, authContext: AuthResult) {
         orderBy: { time: 'desc' },
       }) : emptyPromise,
     ]);
+
+    // Multi-food meals keep their foods in the `foods` JSON column with a NULL
+    // foodId, so the `food` include above is empty for them — resolve names
+    // from the family's catalog, as the timeline API does (#313).
+    const foodIds = Array.from(new Set((foodLogs as any[]).flatMap(log => expandFoodItems(log).map(item => item.foodId))));
+    if (foodIds.length > 0) {
+      const catalogFoods = await prisma.food.findMany({
+        where: { id: { in: foodIds }, familyId },
+        select: { id: true, name: true, commonAllergen: true },
+      });
+      const catalogById = new Map(catalogFoods.map(food => [food.id, food]));
+      for (const log of foodLogs as any[]) {
+        log.foodItems = buildFoodItemsDisplay(log, catalogById);
+      }
+    }
 
     // Format all activities with caretaker names
     const formatLog = (log: any) => {

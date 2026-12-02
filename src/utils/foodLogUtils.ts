@@ -611,6 +611,27 @@ export interface FoodItemDisplay {
   reactionDescription?: string | null;
 }
 
+/**
+ * A log's foods with their catalog name/allergen flag attached — the
+ * `foodItems` shape the timeline API and the timeline export share (#247, #313).
+ * Multi-food meals carry a NULL `foodId`, so names can only come from the
+ * catalog; the joined `food` relation covers a single-food row missing from it.
+ */
+export function buildFoodItemsDisplay(
+  log: FoodLogLike & { food?: FoodLike | null },
+  catalogById: Map<string, FoodLike>
+): (FoodLogItem & { hadReaction: boolean; reactionDescription: string | null; name?: string; commonAllergen?: boolean })[] {
+  return expandFoodItems(log).map(item => {
+    const meta = catalogById.get(item.foodId) || (log.food?.id === item.foodId ? log.food : undefined);
+    return {
+      ...item,
+      hadReaction: item.hadReaction === true,
+      reactionDescription: item.reactionDescription ?? null,
+      ...(meta ? { name: meta.name, commonAllergen: meta.commonAllergen === true } : {}),
+    };
+  });
+}
+
 /** Per-food amounts as "Carrot 2 tbsp, Pea 1 tbsp"; foods without one are skipped. */
 export function formatFoodItemAmounts(
   items: FoodItemDisplay[],
