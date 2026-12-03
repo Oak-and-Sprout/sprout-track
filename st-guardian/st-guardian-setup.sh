@@ -101,9 +101,15 @@ echo ""
 # Prompt for the app host. Anything but this machine puts guardian in remote mode:
 # it proxies and monitors the app but cannot restart, update, or read logs for it.
 read -p "Host Sprout Track runs on [127.0.0.1]: " ST_APP_HOST
-ST_APP_HOST="${ST_APP_HOST:-127.0.0.1}"
+# host.js is what guardian itself uses, so the unit file only ever gets a value it accepts
+if ! HOST_INFO=$(node "$GUARDIAN_DIR/host.js" "${ST_APP_HOST:-127.0.0.1}"); then
+    echo -e "${RED}Error: '$ST_APP_HOST' is not a valid host.${NC}"
+    echo "Enter a hostname, IPv4 or IPv6 address with no scheme, port or path (e.g. 10.0.0.5)."
+    exit 1
+fi
+ST_APP_HOST="${HOST_INFO#* }"
 REMOTE=1
-case "$ST_APP_HOST" in 127.0.0.1|localhost|::1) REMOTE=0 ;; esac
+[ "${HOST_INFO%% *}" = "local" ] && REMOTE=0
 
 if [ "$REMOTE" = "1" ]; then
     ST_APP_DIR="$GUARDIAN_DIR"

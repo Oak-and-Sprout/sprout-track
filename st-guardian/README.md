@@ -36,7 +36,7 @@ ST_GUARDIAN_KEY=your-secret-key ST_APP_DIR=/path/to/sprout-track node index.js
 | Variable | Default | Description |
 |---|---|---|
 | `ST_GUARDIAN_PORT` | `3001` | Port guardian listens on |
-| `ST_APP_HOST` | `127.0.0.1` | Host the app runs on. Any non-loopback value enables [Remote Mode](#remote-mode) |
+| `ST_APP_HOST` | `127.0.0.1` | Host the app runs on: a hostname, IPv4 or IPv6 address. Any non-loopback value enables [Remote Mode](#remote-mode) |
 | `ST_APP_PORT` | `3000` | Port the Next.js app runs on |
 | `ST_GUARDIAN_KEY` | *(required)* | API key for authenticated management endpoints |
 | `ST_HEALTH_INTERVAL` | `30000` | Health check interval in milliseconds |
@@ -118,6 +118,10 @@ A guardian on the same machine as the app cannot see that machine going down: it
 
 Set `ST_APP_HOST` to the app server's address (the setup script asks for it). Only the `st-guardian` folder is needed on the monitoring machine, not the whole app.
 
+`ST_APP_HOST` takes a hostname (`app-server`, `app.example.com`), an IPv4 address (`10.0.0.5`), or an IPv6 address with or without brackets (`fd00::5`, `[fd00::5]`). Case and surrounding spaces are ignored. It is the host only: a scheme, port, or path (`http://10.0.0.5`, `10.0.0.5:3000`) is rejected and guardian exits at startup with an error naming `ST_APP_HOST`; the port goes in `ST_APP_PORT`.
+
+`localhost`, anything in `127.0.0.0/8`, `::1`, `::ffff:127.0.0.1`, `0.0.0.0` and `::` mean this machine. Everything else is remote, including this machine's own LAN address: guardian does not try to recognize it, so use a loopback address for a same-machine install.
+
 In remote mode guardian proxies, health checks, records uptime, and serves the maintenance page, but like Docker mode it does not auto-restart the app and `POST /update` and `GET /logs` return 403, because it has no access to the app's scripts or journal. To keep in-app updates and auto-restart, leave a local guardian running on the app server and point the remote one at it:
 
 ```
@@ -125,6 +129,8 @@ reverse proxy -> remote guardian (ST_APP_HOST=<app server>, ST_APP_PORT=3001) ->
 ```
 
 The app keeps talking to its local guardian on `127.0.0.1`, so nothing changes in the app's `.env`.
+
+**Security:** guardian listens on all interfaces, and in this layout the app server's guardian port (3001) has to be reachable from the monitoring machine over plain HTTP. Its update, logs, and maintenance endpoints are protected only by the guardian key. Restrict that port to the monitoring machine with a firewall, or carry it over a private link or tunnel (WireGuard, Tailscale, SSH).
 
 ## Uninstall
 
@@ -136,6 +142,7 @@ This stops the service, removes the systemd unit, and cleans up the sudoers conf
 
 ## Troubleshooting
 
+- **"Invalid ST_APP_HOST"** — Use a bare hostname or IP address; put the port in `ST_APP_PORT`
 - **"ST_GUARDIAN_KEY not configured"** — Set the `ST_GUARDIAN_KEY` environment variable
 - **"SERVICE_NAME not found"** — Ensure the Sprout Track `.env` file has `SERVICE_NAME="your-service"`
 - **Logs endpoint returns errors** — The user running guardian needs to be in the `systemd-journal` group

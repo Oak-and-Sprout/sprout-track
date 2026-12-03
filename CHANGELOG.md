@@ -56,8 +56,18 @@
 - The startup conversion of legacy solid-food entries now skips entries that match an existing food entry (same baby, time and food), so it no longer creates duplicates
 - Fixed the `TZ` set in compose being ignored in favor of the saved `/app/env/.env` - Thanks for the heads up **ngoc-minh-do**!
 
+#### st-guardian 1.1.0
+
+- Added remote mode: set `ST_APP_HOST` to run guardian on a different machine than the app, so outages of the app server itself show up in the uptime history
+- **Breaking:** `/status` and `/uptime` have swapped. `/status` is now the status page (HTML) and `/uptime` is the JSON summary
+- Stopping or restarting guardian no longer stops the app
+- Status page fixes: days follow the viewer's timezone, a single failed health check counts as one interval of downtime instead of 0s, and a window with any downtime never rounds up to 100%
+- The in-app Update button keeps working while a guardian 1.0.0 is still running, instead of disappearing until guardian is restarted
+- `ST_APP_HOST` is now checked at startup and in the setup script: `[::1]` no longer crash-loops guardian, and loopback spellings such as `LOCALHOST`, `127.0.0.2` or `0.0.0.0` no longer switch a same-machine install into remote mode
+
 ### Upgrade notes
 
+- **st-guardian `/status` and `/uptime` swapped:** anything polling guardian's old paths (uptime monitors, dashboards, scripts) needs updating. JSON that used to come from `/status` is now at `/uptime`, and the page that used to be at `/uptime` is now at `/status`.
 - **Docker `TZ`:** the container's `TZ` now always overrides `/app/env/.env`. The image defaults to `UTC`, so if you set a timezone by editing `/app/env/.env`, set `TZ` in your compose file instead.
 - **Webhook SOLIDS feeds** are now stored as food entries, so they no longer send feed notifications. They only reset the feed timer if the baby's feed timer settings include food.
 

@@ -8,6 +8,7 @@ const { spawn } = require('child_process');
 const httpProxy = require('http-proxy-node16');
 const Database = require('better-sqlite3');
 const { parseOffset, dayWindow, uptimePct, fillDays, groupIncidents, formatDuration, overallColor } = require('./uptime');
+const { parseHost, isLocalHost, appUrl } = require('./host');
 
 // =============================================================================
 // Configuration
@@ -15,7 +16,7 @@ const { parseOffset, dayWindow, uptimePct, fillDays, groupIncidents, formatDurat
 
 const CONFIG = {
   guardianPort: parseInt(process.env.ST_GUARDIAN_PORT || '3001', 10),
-  appHost: process.env.ST_APP_HOST || '127.0.0.1',
+  appHost: parseHost(process.env.ST_APP_HOST || '127.0.0.1'),
   appPort: parseInt(process.env.ST_APP_PORT || '3000', 10),
   guardianKey: process.env.ST_GUARDIAN_KEY || '',
   healthInterval: parseInt(process.env.ST_HEALTH_INTERVAL || '30000', 10),
@@ -24,14 +25,19 @@ const CONFIG = {
   logBuffer: parseInt(process.env.ST_LOG_BUFFER || '500', 10),
 };
 
+if (CONFIG.appHost === null) {
+  console.error(`[guardian] Invalid ST_APP_HOST ${JSON.stringify(process.env.ST_APP_HOST)}: expected a hostname, IPv4 or IPv6 address with no scheme, port or path (e.g. 10.0.0.5, app-server, ::1)`);
+  process.exit(1);
+}
+
 const GUARDIAN_VERSION = '1.1.0';
 const DOCKER_MODE = fs.existsSync('/.dockerenv');
 // Remote mode: the app lives on another host, so guardian can watch and proxy it but
 // cannot run its scripts, read its logs, or see its files.
-const REMOTE_MODE = !['127.0.0.1', 'localhost', '::1'].includes(CONFIG.appHost);
+const REMOTE_MODE = !isLocalHost(CONFIG.appHost);
 const PROXY_ONLY = DOCKER_MODE || REMOTE_MODE;
 const MODE_NAME = DOCKER_MODE ? 'Docker' : REMOTE_MODE ? 'remote' : 'standalone';
-const APP_URL = `http://${CONFIG.appHost.includes(':') ? `[${CONFIG.appHost}]` : CONFIG.appHost}:${CONFIG.appPort}`;
+const APP_URL = appUrl(CONFIG.appHost, CONFIG.appPort);
 
 // Read app version from package.json
 let appVersion = 'unknown';
