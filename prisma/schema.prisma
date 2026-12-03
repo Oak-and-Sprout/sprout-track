@@ -543,6 +543,7 @@ model Settings {
   photoQuotaMB        Int? // Per-family photo quota override in MB; null = use AppConfig default
   dateFormat          String   @default("MM/DD/YYYY") // "MM/DD/YYYY" | "DD/MM/YYYY" | "YYYY-MM-DD"
   timeFormat          String   @default("12h") // "12h" | "24h"
+  weekStart           String   @default("SUNDAY") // "SUNDAY" | "MONDAY" — first day of the week in calendars
   growthChartStandard String   @default("CDC") // "CDC" | "WHO" — growth chart standard for percentile calculations
   createdAt           DateTime @default(now())
   updatedAt           DateTime @updatedAt

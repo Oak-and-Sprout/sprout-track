@@ -8,6 +8,7 @@ import {
   formatDateLong,
   formatDateTimeDisplay as formatDateTimeUtil,
 } from '@/src/utils/dateFormat';
+import { WeekStartSetting, DEFAULT_WEEK_START, resolveWeekStart } from '@/src/utils/weekStart';
 
 /**
  * Interface for the timezone context
@@ -119,6 +120,16 @@ interface TimezoneContextType {
    * Update the date and time format settings (called from settings UI for immediate update)
    */
   setDateTimeFormats: (dateFormat: DateFormatSetting, timeFormat: TimeFormatSetting) => void;
+
+  /**
+   * The family's preferred first day of the week for calendars
+   */
+  weekStart: WeekStartSetting;
+
+  /**
+   * Update the week start setting (called from settings UI for immediate update)
+   */
+  setWeekStart: (weekStart: WeekStartSetting) => void;
 }
 
 const TimezoneContext = createContext<TimezoneContextType | undefined>(undefined);
@@ -132,6 +143,7 @@ export function TimezoneProvider({ children }: { children: ReactNode }) {
   const [isDST, setIsDST] = useState<boolean>(false);
   const [dateFormat, setDateFormat] = useState<DateFormatSetting>('MM/DD/YYYY');
   const [timeFormat, setTimeFormat] = useState<TimeFormatSetting>('12h');
+  const [weekStart, setWeekStart] = useState<WeekStartSetting>(DEFAULT_WEEK_START);
 
   /**
    * Detect and set the user's timezone and DST status
@@ -185,6 +197,7 @@ export function TimezoneProvider({ children }: { children: ReactNode }) {
         if (result.success && result.data) {
           if (result.data.dateFormat) setDateFormat(result.data.dateFormat);
           if (result.data.timeFormat) setTimeFormat(result.data.timeFormat);
+          setWeekStart(resolveWeekStart(result.data.weekStart));
         }
       } catch (error) {
         console.error('Error fetching date/time format settings:', error);
@@ -537,7 +550,9 @@ export function TimezoneProvider({ children }: { children: ReactNode }) {
       refreshTimezone,
       dateFormat,
       timeFormat,
-      setDateTimeFormats
+      setDateTimeFormats,
+      weekStart,
+      setWeekStart
     }}>
       {children}
     </TimezoneContext.Provider>

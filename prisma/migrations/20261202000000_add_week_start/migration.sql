@@ -1,0 +1,2 @@
+-- AlterTable
+ALTER TABLE "Settings" ADD COLUMN "weekStart" TEXT NOT NULL DEFAULT 'SUNDAY';
