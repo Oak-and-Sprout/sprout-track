@@ -122,14 +122,28 @@ async function handlePut(req: NextRequest, authContext: AuthResult) {
       );
     }
 
-    const data: any = { ...body };
+    if (body.medicineId !== undefined && typeof body.medicineId !== 'string') {
+      return NextResponse.json<ApiResponse<MedicineLogResponse>>(
+        {
+          success: false,
+          error: 'Invalid medicine ID',
+        },
+        { status: 400 }
+      );
+    }
+
+    // Allowlist: only these scalar fields are editable. Anything else in the
+    // body (ids, timestamps, nested relation writes) never reaches the update.
+    const data: any = {};
     if (body.time) {
       data.time = toUTC(body.time);
     }
-    delete data.familyId;
-    delete data.babyId;
-    delete data.medicineId;
-    delete data.caretakerId;
+    for (const key of ['doseAmount', 'unitAbbr', 'notes'] as const) {
+      const value = body[key];
+      if (value !== undefined && (value === null || typeof value !== 'object')) {
+        data[key] = value;
+      }
+    }
 
     // Allow switching the log to another medicine/supplement, but only one that
     // belongs to the caller's family (#299)

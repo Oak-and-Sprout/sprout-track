@@ -90,4 +90,46 @@ describe('PUT /api/medicine-log', () => {
     expect(data).not.toHaveProperty('babyId');
     expect(data).not.toHaveProperty('caretakerId');
   });
+
+  it('passes only the editable fields to the update', async () => {
+    await PUT(put({
+      time: '2026-01-02T03:04:05.000Z', doseAmount: 2.5, unitAbbr: 'ML', notes: 'after lunch',
+      medicine: { connect: { id: 'other-family-medicine' } },
+      baby: { connect: { id: 'baby-2' } },
+      family: { connect: { id: 'fam-2' } },
+      id: 'log-2', deletedAt: '2026-01-01T00:00:00.000Z', createdAt: '2020-01-01T00:00:00.000Z',
+    }));
+
+    const data = mocks.prisma.medicineLog.update.mock.calls[0][0].data;
+    expect(data).toEqual({ time: new Date('2026-01-02T03:04:05.000Z'), doseAmount: 2.5, unitAbbr: 'ML', notes: 'after lunch' });
+  });
+
+  it('keeps cleared values (zero dose, empty unit and notes)', async () => {
+    await PUT(put({ doseAmount: 0, unitAbbr: '', notes: '' }));
+
+    expect(mocks.prisma.medicineLog.update.mock.calls[0][0].data).toEqual({ doseAmount: 0, unitAbbr: '', notes: '' });
+  });
+
+  it('drops nested write objects smuggled into an editable field', async () => {
+    await PUT(put({ doseAmount: 1, notes: { set: 'x' }, unitAbbr: { set: 'ML' } }));
+
+    expect(mocks.prisma.medicineLog.update.mock.calls[0][0].data).toEqual({ doseAmount: 1 });
+  });
+
+  it.each([[{ not: 'tylenol' }], [42], [null], [['vitamin-d']]])('rejects a non-string medicineId (%j) with 400', async (medicineId) => {
+    const response = await PUT(put({ medicineId, doseAmount: 1 }));
+
+    expect(response.status).toBe(400);
+    expect(mocks.prisma.medicine.findFirst).not.toHaveBeenCalled();
+    expect(mocks.prisma.medicineLog.update).not.toHaveBeenCalled();
+  });
+
+  it('still returns 404 for a log outside the family', async () => {
+    mocks.prisma.medicineLog.findFirst.mockResolvedValue(null);
+
+    const response = await PUT(put({ doseAmount: 1 }));
+
+    expect(response.status).toBe(404);
+    expect(mocks.prisma.medicineLog.update).not.toHaveBeenCalled();
+  });
 });
