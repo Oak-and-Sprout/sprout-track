@@ -6,6 +6,7 @@ import {
   leadingDays,
   trailingDays,
   orderedDayNames,
+  weekStartKey,
 } from '@/src/utils/weekStart';
 
 describe('isValidWeekStart', () => {
@@ -77,6 +78,52 @@ describe('orderedDayNames', () => {
 
   it('rotates so Monday is first and Sunday last', () => {
     expect(orderedDayNames('MONDAY')).toEqual(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
+  });
+});
+
+describe('weekStartKey', () => {
+  // Local-time dates, as the bath chart builds them. Dec 5/6/7 2026 = Sat/Sun/Mon.
+  const sat = new Date(2026, 11, 5, 12);
+  const sun = new Date(2026, 11, 6, 12);
+  const mon = new Date(2026, 11, 7, 12);
+
+  it('buckets Sunday-start weeks (Sat closes a week, Sun opens the next)', () => {
+    expect(weekStartKey(sat, 'SUNDAY')).toBe('2026-11-29');
+    expect(weekStartKey(sun, 'SUNDAY')).toBe('2026-12-06');
+    expect(weekStartKey(mon, 'SUNDAY')).toBe('2026-12-06');
+  });
+
+  it('buckets Monday-start weeks (Sun closes a week, Mon opens the next)', () => {
+    expect(weekStartKey(sat, 'MONDAY')).toBe('2026-11-30');
+    expect(weekStartKey(sun, 'MONDAY')).toBe('2026-11-30');
+    expect(weekStartKey(mon, 'MONDAY')).toBe('2026-12-07');
+  });
+
+  it('crosses a month boundary', () => {
+    expect(weekStartKey(new Date(2026, 11, 2), 'SUNDAY')).toBe('2026-11-29');
+    expect(weekStartKey(new Date(2026, 11, 2), 'MONDAY')).toBe('2026-11-30');
+  });
+
+  it('crosses a year boundary', () => {
+    expect(weekStartKey(new Date(2027, 0, 1), 'SUNDAY')).toBe('2026-12-27');
+    expect(weekStartKey(new Date(2027, 0, 1), 'MONDAY')).toBe('2026-12-28');
+  });
+
+  it('returns the first day of the week, which keys itself', () => {
+    for (const weekStart of ['SUNDAY', 'MONDAY'] as const) {
+      for (let day = 1; day <= 14; day++) {
+        const key = weekStartKey(new Date(2026, 11, day, 23, 59, 59, 999), weekStart);
+        const first = new Date(key + 'T00:00:00');
+        expect(first.getDay()).toBe(weekStart === 'MONDAY' ? 1 : 0);
+        expect(weekStartKey(first, weekStart)).toBe(key);
+      }
+    }
+  });
+
+  it('does not mutate its argument', () => {
+    const date = new Date(2026, 11, 5, 12);
+    weekStartKey(date, 'SUNDAY');
+    expect(date.getTime()).toBe(new Date(2026, 11, 5, 12).getTime());
   });
 });
 

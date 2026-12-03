@@ -32,6 +32,18 @@ export function trailingDays(dayOfWeek: number, weekStart: WeekStartSetting): nu
   return 6 - leadingDays(dayOfWeek, weekStart);
 }
 
+/**
+ * Bucket key for the week containing `date`: the week's first day as a
+ * local-time `YYYY-MM-DD` string.
+ */
+export function weekStartKey(date: Date, weekStart: WeekStartSetting): string {
+  return new Date(
+    date.getFullYear(),
+    date.getMonth(),
+    date.getDate() - leadingDays(date.getDay(), weekStart)
+  ).toLocaleDateString('en-CA');
+}
+
 /** Short day names in column order for the given week start. */
 export function orderedDayNames(weekStart: WeekStartSetting): string[] {
   const start = startIndex(weekStart);

@@ -22,6 +22,7 @@ import { ChartDataTable } from '@/src/components/ui/chart-data-table';
 import { useLocalization } from '@/src/context/localization';
 import { useTimezone } from '@/app/context/timezone';
 import { formatDateShort, formatDateDisplay, DateFormatSetting } from '@/src/utils/dateFormat';
+import { weekStartKey } from '@/src/utils/weekStart';
 
 export type BathChartMetric = 'total' | 'avgPerWeek' | 'soapShampoo';
 
@@ -33,22 +34,11 @@ interface BathChartModalProps {
   dateRange: DateRange;
 }
 
-// Helper function to get week key from date (ISO week: Monday-Sunday)
-function getWeekKey(date: Date): string {
-  const d = new Date(date);
-  d.setHours(0, 0, 0, 0);
-  // Get Monday of the week
-  const day = d.getDay();
-  const diff = d.getDate() - day + (day === 0 ? -6 : 1); // Adjust when day is Sunday
-  const monday = new Date(d.setDate(diff));
-  return monday.toLocaleDateString('en-CA');
-}
-
 // Helper function to format week label
 function formatWeekLabel(weekKey: string, dateFormat: DateFormatSetting): string {
   const date = new Date(weekKey + 'T00:00:00');
   const endDate = new Date(date);
-  endDate.setDate(endDate.getDate() + 6); // Sunday of the week
+  endDate.setDate(endDate.getDate() + 6); // Last day of the week
   return `${formatDateShort(date, dateFormat)} - ${formatDateShort(endDate, dateFormat)}`;
 }
 
@@ -65,7 +55,9 @@ const BathChartModal: React.FC<BathChartModalProps> = ({
   dateRange,
 }) => {
   const { t } = useLocalization();
-  const { dateFormat } = useTimezone();
+  const { dateFormat, weekStart } = useTimezone();
+  // Week bucket key (first day of the week, per the family's week start setting)
+  const getWeekKey = (date: Date) => weekStartKey(date, weekStart);
   // Calculate daily bath counts
   const dailyData = useMemo(() => {
     if (!activities.length || !dateRange.from || !dateRange.to || metric !== 'total') {
@@ -162,7 +154,7 @@ const BathChartModal: React.FC<BathChartModalProps> = ({
         value: avgPerWeek,
       };
     });
-  }, [activities, dateRange, metric, dateFormat]);
+  }, [activities, dateRange, metric, dateFormat, weekStart]);
 
   // Calculate weekly soap/shampoo breakdown
   const soapShampooData = useMemo(() => {
@@ -211,7 +203,7 @@ const BathChartModal: React.FC<BathChartModalProps> = ({
       shampoo: bathsByWeek[weekKey].shampoo,
       both: bathsByWeek[weekKey].both,
     }));
-  }, [activities, dateRange, metric, dateFormat]);
+  }, [activities, dateRange, metric, dateFormat, weekStart]);
 
   const getTitle = (): string => {
     switch (metric) {
