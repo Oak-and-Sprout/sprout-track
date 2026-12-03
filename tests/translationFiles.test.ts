@@ -65,9 +65,12 @@ describe('translation files', () => {
     expect(Object.keys(translations).filter((key) => !(key in reference))).toEqual([]);
   });
 
-  it.each(['zh-hans.json', 'zh-hant.json'])('%s leaves the twelve-languages line untouched', (file) => {
-    const key = referenceKeys.find((k) => k.startsWith('Sprout Track speaks twelve languages'))!;
-    expect(read(file)[key]).toBe(reference[key]);
+  it('counts every supported language in the features-page copy', () => {
+    const words = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'];
+    const key = `Sprout Track speaks ${words[supportedCodes.length]} languages, and every caretaker picks their own. Mom logs in English, oma logs in Deutsch. Same timeline, same entries.`;
+    expect(referenceKeys).toContain(key);
+    const page = fs.readFileSync(path.join(__dirname, '..', 'app', '(marketing)', 'features', 'features-client.tsx'), 'utf8');
+    expect(page).toContain(key);
   });
 
   it.each(translationFiles)('%s covers every key in en.json', (file) => {
@@ -119,10 +122,10 @@ describe('en-GB locale', () => {
     expect(enGB['Trash']).toBe('Bin');
     expect(
       enGB[
-        'Sprout Track speaks thirteen languages, and every caretaker picks their own. Mom logs in English, oma logs in Deutsch. Same timeline, same entries.'
+        'Sprout Track speaks fifteen languages, and every caretaker picks their own. Mom logs in English, oma logs in Deutsch. Same timeline, same entries.'
       ]
     ).toBe(
-      'Sprout Track speaks thirteen languages, and every caretaker picks their own. Mum logs in English, oma logs in Deutsch. Same timeline, same entries.'
+      'Sprout Track speaks fifteen languages, and every caretaker picks their own. Mum logs in English, oma logs in Deutsch. Same timeline, same entries.'
     );
   });
 

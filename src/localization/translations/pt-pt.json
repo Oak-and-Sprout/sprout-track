@@ -225,6 +225,7 @@
   "Are you sure you want to revoke this API key? This cannot be undone.": "Tem a certeza de que deseja revogar esta chave de API? Esta ação não pode ser desfeita.",
   "Arts & Crafts": "Artes e Trabalhos Manuais",
   "Associated Contacts": "Contactos Associados",
+  "At 24 months, CDC switches from recumbent length to standing height; standing height is typically about 0.8 cm lower.": "Aos 24 meses, a referência do CDC passa do comprimento medido deitado para a altura medida em pé; a altura em pé é normalmente cerca de 0,8 cm inferior.",
   "At least 8 characters": "Pelo menos 8 caracteres",
   "Attach images": "Anexar imagens",
   "Attach up to 4 photos — they'll show on the timeline and in the gallery.": "Anexe até 4 fotografias — estas aparecerão na cronologia e na galeria.",
@@ -1292,6 +1293,7 @@
   "Left:": "Esquerda:",
   "Length": "Comprimento",
   "Length / Height": "Comprimento / Altura",
+  "Length → standing height": "Comprimento → altura em pé",
   "Length-for-age (CDC)": "Comprimento-para-idade (CDC)",
   "Length-for-age (WHO)": "Comprimento-para-idade (WHO)",
   "Length/Height-for-age (CDC)": "Comprimento/Altura-para-idade (CDC)",
@@ -2274,7 +2276,7 @@
   "Sprout Track keeps parents, grandparents, and caretakers logging feeds, naps, and diapers in one shared place. The afternoon handoff stops needing a sticky note.": "O Sprout Track permite que pais, avós e cuidadores registem refeições, sonecas e fraldas num único local partilhado. A troca de turno da tarde deixa de precisar de um post-it.",
   "Sprout Track log entry: daily summary and timeline": "Registo do Sprout Track: resumo diário e cronologia",
   "Sprout Track quietly warns whoever's on duty when it's been this long.": "O Sprout Track avisa discretamente quem está de serviço quando já passou este tempo.",
-  "Sprout Track speaks thirteen languages, and every caretaker picks their own. Mom logs in English, oma logs in Deutsch. Same timeline, same entries.": "O Sprout Track fala treze línguas, e cada cuidador escolhe a sua. A mãe inicia sessão em português, a avó na sua própria língua. A mesma cronologia, os mesmos registos.",
+  "Sprout Track speaks fifteen languages, and every caretaker picks their own. Mom logs in English, oma logs in Deutsch. Same timeline, same entries.": "O Sprout Track fala quinze línguas, e cada cuidador escolhe a sua. A mãe inicia sessão em português, a avó na sua própria língua. A mesma cronologia, os mesmos registos.",
   "Sprout Track Team": "Equipa Sprout Track",
   "Sprouting into something amazing.": "A crescer para algo incrível.",
   "Square": "Quadrado",
@@ -2765,7 +2767,5 @@
   "Your payment was processed, but we encountered an issue activating your account. Please contact support or try logging out and back in.": "O seu pagamento foi processado, mas encontrámos um problema ao ativar a sua conta. Por favor, contacte o suporte ou tente terminar e reiniciar a sessão.",
   "Your Personal PIN (6-10 digits)": "O seu PIN pessoal (6-10 dígitos)",
   "Your Personal Profile": "O seu perfil pessoal",
-  "Zero “did anyone change him?” texts sent today.": "Zero mensagens de “alguém já lhe mudou a fralda?” enviadas hoje.",
-  "Length → standing height": "Comprimento → altura em pé",
-  "At 24 months, CDC switches from recumbent length to standing height; standing height is typically about 0.8 cm lower.": "Aos 24 meses, a referência do CDC passa do comprimento medido deitado para a altura medida em pé; a altura em pé é normalmente cerca de 0,8 cm inferior."
+  "Zero “did anyone change him?” texts sent today.": "Zero mensagens de “alguém já lhe mudou a fralda?” enviadas hoje."
 }

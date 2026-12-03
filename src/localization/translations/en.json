@@ -225,6 +225,7 @@
   "Are you sure you want to revoke this API key? This cannot be undone.": "Are you sure you want to revoke this API key? This cannot be undone.",
   "Arts & Crafts": "Arts & Crafts",
   "Associated Contacts": "Associated Contacts",
+  "At 24 months, CDC switches from recumbent length to standing height; standing height is typically about 0.8 cm lower.": "At 24 months, CDC switches from recumbent length to standing height; standing height is typically about 0.8 cm lower.",
   "At least 8 characters": "At least 8 characters",
   "Attach images": "Attach images",
   "Attach up to 4 photos — they'll show on the timeline and in the gallery.": "Attach up to 4 photos — they'll show on the timeline and in the gallery.",
@@ -1292,6 +1293,7 @@
   "Left:": "Left:",
   "Length": "Length",
   "Length / Height": "Length / Height",
+  "Length → standing height": "Length → standing height",
   "Length-for-age (CDC)": "Length-for-age (CDC)",
   "Length-for-age (WHO)": "Length-for-age (WHO)",
   "Length/Height-for-age (CDC)": "Length/Height-for-age (CDC)",
@@ -2274,7 +2276,7 @@
   "Sprout Track keeps parents, grandparents, and caretakers logging feeds, naps, and diapers in one shared place. The afternoon handoff stops needing a sticky note.": "Sprout Track keeps parents, grandparents, and caretakers logging feeds, naps, and diapers in one shared place. The afternoon handoff stops needing a sticky note.",
   "Sprout Track log entry: daily summary and timeline": "Sprout Track log entry: daily summary and timeline",
   "Sprout Track quietly warns whoever's on duty when it's been this long.": "Sprout Track quietly warns whoever's on duty when it's been this long.",
-  "Sprout Track speaks thirteen languages, and every caretaker picks their own. Mom logs in English, oma logs in Deutsch. Same timeline, same entries.": "Sprout Track speaks thirteen languages, and every caretaker picks their own. Mom logs in English, oma logs in Deutsch. Same timeline, same entries.",
+  "Sprout Track speaks fifteen languages, and every caretaker picks their own. Mom logs in English, oma logs in Deutsch. Same timeline, same entries.": "Sprout Track speaks fifteen languages, and every caretaker picks their own. Mom logs in English, oma logs in Deutsch. Same timeline, same entries.",
   "Sprout Track Team": "Sprout Track Team",
   "Sprouting into something amazing.": "Sprouting into something amazing.",
   "Square": "Square",
@@ -2765,7 +2767,5 @@
   "Your payment was processed, but we encountered an issue activating your account. Please contact support or try logging out and back in.": "Your payment was processed, but we encountered an issue activating your account. Please contact support or try logging out and back in.",
   "Your Personal PIN (6-10 digits)": "Your Personal PIN (6-10 digits)",
   "Your Personal Profile": "Your Personal Profile",
-  "Zero “did anyone change him?” texts sent today.": "Zero “did anyone change him?” texts sent today.",
-  "Length → standing height": "Length → standing height",
-  "At 24 months, CDC switches from recumbent length to standing height; standing height is typically about 0.8 cm lower.": "At 24 months, CDC switches from recumbent length to standing height; standing height is typically about 0.8 cm lower."
+  "Zero “did anyone change him?” texts sent today.": "Zero “did anyone change him?” texts sent today."
 }

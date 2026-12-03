@@ -225,6 +225,7 @@
   "Are you sure you want to revoke this API key? This cannot be undone.": "Sigur doriți să revocați această cheie API? Această acțiune nu poate fi anulată.",
   "Arts & Crafts": "Arte și Meserii",
   "Associated Contacts": "Contacte Asociate",
+  "At 24 months, CDC switches from recumbent length to standing height; standing height is typically about 0.8 cm lower.": "La 24 de luni, referința CDC trece de la lungimea măsurată culcat la înălțimea măsurată în picioare; înălțimea în picioare este de obicei cu aproximativ 0,8 cm mai mică.",
   "At least 8 characters": "Cel puțin 8 caractere",
   "Attach images": "Atașează imagini",
   "Attach up to 4 photos — they'll show on the timeline and in the gallery.": "Atașează până la 4 fotografii — acestea vor apărea în cronologie și în galerie.",
@@ -1292,6 +1293,7 @@
   "Left:": "Stânga:",
   "Length": "Lungime",
   "Length / Height": "Lungime / Înălțime",
+  "Length → standing height": "Lungime → înălțime în picioare",
   "Length-for-age (CDC)": "Lungime/vârstă (CDC)",
   "Length-for-age (WHO)": "Lungime/vârstă (WHO)",
   "Length/Height-for-age (CDC)": "Lungime/Înălțime/vârstă (CDC)",
@@ -2274,7 +2276,7 @@
   "Sprout Track keeps parents, grandparents, and caretakers logging feeds, naps, and diapers in one shared place. The afternoon handoff stops needing a sticky note.": "Sprout Track îi ajută pe părinți, bunici și îngrijitori să înregistreze mese, somnul de zi și scutece într-un singur loc comun. Predarea de după-amiază nu mai are nevoie de un bilețel.",
   "Sprout Track log entry: daily summary and timeline": "Înregistrare Sprout Track: rezumat zilnic și cronologie",
   "Sprout Track quietly warns whoever's on duty when it's been this long.": "Sprout Track avertizează discret persoana de serviciu când a trecut atât de mult timp.",
-  "Sprout Track speaks thirteen languages, and every caretaker picks their own. Mom logs in English, oma logs in Deutsch. Same timeline, same entries.": "Sprout Track vorbește treisprezece limbi, iar fiecare îngrijitor și-o alege pe a lui. Mama se conectează în română, iar bunica în limba ei. Aceeași cronologie, aceleași înregistrări.",
+  "Sprout Track speaks fifteen languages, and every caretaker picks their own. Mom logs in English, oma logs in Deutsch. Same timeline, same entries.": "Sprout Track vorbește cincisprezece limbi, iar fiecare îngrijitor și-o alege pe a lui. Mama se conectează în română, iar bunica în limba ei. Aceeași cronologie, aceleași înregistrări.",
   "Sprout Track Team": "Echipa Sprout Track",
   "Sprouting into something amazing.": "Crescând spre ceva uimitor.",
   "Square": "Pătrat",
@@ -2765,7 +2767,5 @@
   "Your payment was processed, but we encountered an issue activating your account. Please contact support or try logging out and back in.": "Plata dvs. a fost procesată, dar am întâmpinat o problemă la activarea contului. Vă rugăm să contactați asistența sau să încercați să vă deconectați și să vă reconectați.",
   "Your Personal PIN (6-10 digits)": "PIN-ul dvs. personal (6-10 cifre)",
   "Your Personal Profile": "Profilul dvs. personal",
-  "Zero “did anyone change him?” texts sent today.": "Zero mesaje de tipul „i-a schimbat cineva scutecul?” trimise azi.",
-  "Length → standing height": "Lungime → înălțime în picioare",
-  "At 24 months, CDC switches from recumbent length to standing height; standing height is typically about 0.8 cm lower.": "La 24 de luni, referința CDC trece de la lungimea măsurată culcat la înălțimea măsurată în picioare; înălțimea în picioare este de obicei cu aproximativ 0,8 cm mai mică."
+  "Zero “did anyone change him?” texts sent today.": "Zero mesaje de tipul „i-a schimbat cineva scutecul?” trimise azi."
 }

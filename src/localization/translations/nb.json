@@ -225,6 +225,7 @@
   "Are you sure you want to revoke this API key? This cannot be undone.": "Er du sikker på at du vil tilbakekalle denne API-nøkkelen? Dette kan ikke angres.",
   "Arts & Crafts": "Kunst og håndverk",
   "Associated Contacts": "Tilknyttede kontakter",
+  "At 24 months, CDC switches from recumbent length to standing height; standing height is typically about 0.8 cm lower.": "Ved 24 måneder bytter CDC-referansen fra liggende lengde til stående høyde; stående høyde er vanligvis omtrent 0,8 cm lavere.",
   "At least 8 characters": "Minst 8 tegn",
   "Attach images": "Legg ved bilder",
   "Attach up to 4 photos — they'll show on the timeline and in the gallery.": "Legg ved opptil 4 bilder — de vises i tidslinjen og i galleriet.",
@@ -1292,6 +1293,7 @@
   "Left:": "Venstre:",
   "Length": "Lengde",
   "Length / Height": "Lengde / Høyde",
+  "Length → standing height": "Lengde → ståhøyde",
   "Length-for-age (CDC)": "Lengde-for-alder (CDC)",
   "Length-for-age (WHO)": "Lengde-for-alder (WHO)",
   "Length/Height-for-age (CDC)": "Lengde/Høyde-for-alder (CDC)",
@@ -2274,7 +2276,7 @@
   "Sprout Track keeps parents, grandparents, and caretakers logging feeds, naps, and diapers in one shared place. The afternoon handoff stops needing a sticky note.": "Sprout Track lar foreldre, besteforeldre og omsorgspersoner loggføre matinger, blund og bleier på ett felles sted. Ettermiddagsoverleveringen trenger ikke lenger en gul lapp.",
   "Sprout Track log entry: daily summary and timeline": "Sprout Track-oppføring: daglig sammendrag og tidslinje",
   "Sprout Track quietly warns whoever's on duty when it's been this long.": "Sprout Track varsler i det stille den som har vakt når det har gått så lenge.",
-  "Sprout Track speaks thirteen languages, and every caretaker picks their own. Mom logs in English, oma logs in Deutsch. Same timeline, same entries.": "Sprout Track snakker tretten språk, og hver omsorgsperson velger sitt eget. Mamma logger inn på norsk, bestemor på sitt eget språk. Samme tidslinje, samme oppføringer.",
+  "Sprout Track speaks fifteen languages, and every caretaker picks their own. Mom logs in English, oma logs in Deutsch. Same timeline, same entries.": "Sprout Track snakker femten språk, og hver omsorgsperson velger sitt eget. Mamma logger inn på norsk, bestemor på sitt eget språk. Samme tidslinje, samme oppføringer.",
   "Sprout Track Team": "Sprout Track-teamet",
   "Sprouting into something amazing.": "Spirer til noe fantastisk.",
   "Square": "Firkant",
@@ -2765,7 +2767,5 @@
   "Your payment was processed, but we encountered an issue activating your account. Please contact support or try logging out and back in.": "Betalingen din ble behandlet, men vi støtte på et problem ved aktivering av kontoen din. Kontakt støtte eller prøv å logge ut og inn igjen.",
   "Your Personal PIN (6-10 digits)": "Din personlige PIN (6–10 sifre)",
   "Your Personal Profile": "Din personlige profil",
-  "Zero “did anyone change him?” texts sent today.": "Null «har noen skiftet på ham?»-meldinger sendt i dag.",
-  "Length → standing height": "Lengde → ståhøyde",
-  "At 24 months, CDC switches from recumbent length to standing height; standing height is typically about 0.8 cm lower.": "Ved 24 måneder bytter CDC-referansen fra liggende lengde til stående høyde; stående høyde er vanligvis omtrent 0,8 cm lavere."
+  "Zero “did anyone change him?” texts sent today.": "Null «har noen skiftet på ham?»-meldinger sendt i dag."
 }
