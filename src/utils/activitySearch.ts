@@ -7,14 +7,20 @@ export const matchesActivitySearch = (activity: ActivityType, query: string, set
   if (!query) return true;
   
   const searchLower = query.toLowerCase();
-  
+
+  // Cheap stored-value checks first; only build the description when they miss
+  if (matchesStoredFields(activity, searchLower, t)) return true;
+
+  // Check the localized text the row displays, not just the stored English values (issue #305),
+  // minus its date/time: "mar", "30" or "pm" must not match a row because of when it was logged
+  const { type, details } = getActivityDescription(activity, settings, t, false);
+  return `${type} ${details}`.toLowerCase().includes(searchLower);
+};
+
+const matchesStoredFields = (activity: ActivityType, searchLower: string, t: (key: string) => string): boolean => {
   // Check common fields
   if (activity.babyId && activity.babyId.toLowerCase().includes(searchLower)) return true;
   if (activity.caretakerName && activity.caretakerName.toLowerCase().includes(searchLower)) return true;
-
-  // Check the localized text the row displays, not just the stored English values (issue #305)
-  const { type, details } = getActivityDescription(activity, settings, t);
-  if (`${type} ${details}`.toLowerCase().includes(searchLower)) return true;
 
   // Type guards for different activity types
   const isSleepActivity = (act: any): act is { 

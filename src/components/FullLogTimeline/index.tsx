@@ -85,7 +85,7 @@ const FullLogTimeline: React.FC<FullLogTimelineProps> = ({
   const breastMilkTrackingEnabled = (settings as any)?.enableBreastMilkTracking ?? true;
 
   // Filter and sort activities
-  const sortedActivities = useMemo(() => {
+  const filteredActivities = useMemo(() => {
     // Filter out breast-milk-adjustment activities when tracking is disabled
     const baseActivities = !breastMilkTrackingEnabled
       ? activities.filter(activity => !('reason' in activity && 'amount' in activity && !('type' in activity) && !('leftAmount' in activity)))
@@ -133,65 +133,20 @@ const FullLogTimeline: React.FC<FullLogTimelineProps> = ({
       ? typeFiltered
       : typeFiltered.filter(activity => matchesSearch(activity, searchQuery));
 
-    const sorted = [...searchFiltered].sort((a, b) => {
+    return [...searchFiltered].sort((a, b) => {
       const timeA = new Date(getActivityTime(a));
       const timeB = new Date(getActivityTime(b));
       return timeB.getTime() - timeA.getTime();
     });
+  }, [activities, activeFilter, searchQuery, matchesSearch, breastMilkTrackingEnabled]);
 
+  const sortedActivities = useMemo(() => {
     const startIndex = (currentPage - 1) * itemsPerPage;
-    return sorted.slice(startIndex, startIndex + itemsPerPage);
-  }, [activities, activeFilter, currentPage, itemsPerPage, searchQuery, matchesSearch, breastMilkTrackingEnabled]);
+    return filteredActivities.slice(startIndex, startIndex + itemsPerPage);
+  }, [filteredActivities, currentPage, itemsPerPage]);
 
   // Calculate total pages
-  const totalPages = useMemo(() => {
-    // Filter out breast-milk-adjustment activities when tracking is disabled
-    const baseActivities = !breastMilkTrackingEnabled
-      ? activities.filter(activity => !('reason' in activity && 'amount' in activity && !('type' in activity) && !('leftAmount' in activity)))
-      : activities;
-
-    // First filter by activity type
-    const typeFiltered = !activeFilter
-      ? baseActivities
-      : baseActivities.filter(activity => {
-          switch (activeFilter) {
-            case 'sleep':
-              return 'duration' in activity;
-            case 'feed':
-              return 'amount' in activity && !('foodId' in activity);
-            case 'diaper':
-              return 'condition' in activity;
-            case 'note':
-              return 'content' in activity;
-            case 'bath':
-              return 'soapUsed' in activity;
-            case 'pump':
-              return 'leftAmount' in activity || 'rightAmount' in activity;
-            case 'breast-milk-adjustment':
-              return 'reason' in activity && 'amount' in activity && !('type' in activity) && !('leftAmount' in activity);
-            case 'milestone':
-              return 'title' in activity && 'category' in activity;
-            case 'measurement':
-              return 'value' in activity && 'unit' in activity;
-            case 'medicine':
-              return 'doseAmount' in activity && 'medicineId' in activity;
-            case 'vaccine':
-              return 'vaccineName' in activity;
-            case 'food':
-              // Food logs (issue #203) - foodId is unique to food logs
-              return 'foodId' in activity;
-            default:
-              return true;
-          }
-        });
-
-    // Then filter by search query
-    const searchFiltered = !searchQuery 
-      ? typeFiltered 
-      : typeFiltered.filter(activity => matchesSearch(activity, searchQuery));
-    
-    return Math.ceil(searchFiltered.length / itemsPerPage);
-  }, [activities, activeFilter, itemsPerPage, searchQuery, matchesSearch, breastMilkTrackingEnabled]);
+  const totalPages = Math.ceil(filteredActivities.length / itemsPerPage);
 
   // Handle activity deletion
   const handleDelete = async (activity: ActivityType) => {
