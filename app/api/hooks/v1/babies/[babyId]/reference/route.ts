@@ -4,6 +4,7 @@ import { withApiKeyAuth, ApiKeyContext, validateBabyAccess } from '../../../auth
 import { checkRateLimit } from '../../../rate-limiter';
 import { hookSuccess, hookError } from '../../../response';
 import { BATH_TYPES, DIAPER_COLORS, DIAPER_CONDITIONS, SLEEP_QUALITIES } from '../../../field-values';
+import { normalizeDoseMinTime } from '../../../dose-min-time';
 import { DEFAULT_SLEEP_LOCATIONS } from '@/src/constants/sleepLocations';
 import { applyLocationOrder } from '@/src/utils/sleepLocationUtils';
 import { FOOD_ENJOYMENT_VALUES } from '@/src/utils/foodLogUtils';
@@ -31,7 +32,7 @@ async function getMedicines(familyId: string, isSupplement: boolean = false) {
     select: { id: true, name: true, typicalDoseSize: true, unitAbbr: true, doseMinTime: true, isSupplement: true },
     orderBy: { name: 'asc' },
   });
-  return medicines;
+  return medicines.map((medicine) => ({ ...medicine, doseMinTime: normalizeDoseMinTime(medicine.doseMinTime) }));
 }
 
 // Dedup key that ignores case and underscore/space differences, so a legacy

@@ -175,6 +175,24 @@ describe('hooks reference route', () => {
       }));
     });
 
+    it('normalizes stored doseMinTime shapes to the documented DD:HH:MM or null', async () => {
+      const row = { name: 'x', typicalDoseSize: 1, unitAbbr: 'ML', isSupplement: false };
+      mocks.prisma.medicine.findMany.mockResolvedValue([
+        { ...row, id: 'med-1', doseMinTime: '' },
+        { ...row, id: 'med-2', doseMinTime: '06:00' },
+        { ...row, id: 'med-3', doseMinTime: null },
+      ]);
+
+      const response = await GET(getRequest('?type=medicines') as any, routeContext);
+      const payload = await json(response);
+
+      expect(payload.data.medicines).toEqual([
+        { ...row, id: 'med-1', doseMinTime: null },
+        { ...row, id: 'med-2', doseMinTime: '00:06:00' },
+        { ...row, id: 'med-3', doseMinTime: null },
+      ]);
+    });
+
     it('selects doseMinTime for supplements too', async () => {
       await GET(getRequest('?type=supplements') as any, routeContext);
 
