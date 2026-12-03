@@ -101,6 +101,10 @@ html.dark .report-card-chart-legend {
   color: #9ca3af !important; /* gray-400 */
 }
 
+html.dark .report-card-chart-transition-note {
+  color: #9ca3af !important; /* gray-400 */
+}
+
 /* Doctor callout */
 html.dark .report-card-doctor-callout {
   background-color: rgba(251, 191, 36, 0.1) !important;

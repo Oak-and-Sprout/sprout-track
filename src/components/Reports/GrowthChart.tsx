@@ -925,7 +925,7 @@ const GrowthChart: React.FC<GrowthChartProps> = ({ className }) => {
       </div>
 
       {referenceTransitions.map(point => (
-        <div key={`reference-transition-note-${point.ageMonths}`} className="mt-2 text-xs text-gray-500 dark:text-gray-400">
+        <div key={`reference-transition-note-${point.ageMonths}`} className="mt-2 text-xs text-gray-500 growth-chart-transition-note">
           <span className="font-medium">{t(point.referenceTransition!.labelKey)}:</span>{' '}
           {t(point.referenceTransition!.descriptionKey)}
         </div>
