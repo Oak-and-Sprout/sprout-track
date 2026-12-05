@@ -50,6 +50,7 @@ You do not need to create the `.env` file manually. The setup process handles it
 |----------|---------|-------------|
 | `ENABLE_NOTIFICATIONS` | `"true"` | Build the notification infrastructure (cron daemon, log directories) into the app. This does not enable notifications -- they must be turned on in the Family Manager settings page after SSL is configured. |
 | `NOTIFICATION_CRON_SECRET` | Auto-generated | Bearer token securing the notification cron endpoint. Generated automatically if missing (only when `ENABLE_NOTIFICATIONS` is `"true"`). |
+| `NOTIFICATION_DEBUG` | `"false"` | Set to `"true"` to log every notification cron run in detail (timer checks per baby, cleanup steps). Otherwise a run only logs what it did: notifications sent, records deleted, warnings and errors. |
 | `NOTIFICATION_LOG_RETENTION_DAYS` | `"30"` | Currently unused -- passed through by `docker-compose.yml` but nothing in the app reads it. Log retention is controlled by the notification settings in the Family Manager UI (stored in the database). |
 | `APP_URL` | -- | Full base URL for the app (e.g., `https://baby.example.com`). Used by the cron job to call notification APIs. |
 | `ROOT_DOMAIN` | -- | Domain name (e.g., `baby.example.com`). Used to construct `APP_URL` if not set directly. |

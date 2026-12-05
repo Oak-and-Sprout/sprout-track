@@ -746,14 +746,14 @@ docker logs sprout-track | grep -i cron
 All logging is already enabled. Use browser DevTools to filter logs.
 
 **Server-Side:**
-All logging is already enabled. Check server stdout/stderr.
+The notification cron runs every minute. By default a run only logs what it did: notifications sent, subscriptions or logs deleted, warnings and errors. A run with nothing to do writes nothing. Set `NOTIFICATION_DEBUG=true` (in `.env` or the environment, then restart) to also log the routine lines: the start and end of each timer check and cleanup, per-baby timer checks and eligibility. The examples in this guide marked as routine only appear with it.
 
 **Cron:**
 Cron daemon runs with debug level 8: `crond -f -d 8`
 
 ### Debug Mode Configuration
 
-No special debug mode needed - all logging is enabled by default for testing.
+`NOTIFICATION_DEBUG=true` turns on the routine notification cron lines (see above). Everything else is logged by default.
 
 ### Log Level Configuration
 
@@ -771,8 +771,8 @@ Currently, all log levels are enabled:
 - Notification sending success rate
 
 **Log Patterns:**
-- Look for `[TimerCheck] Timer check completed: X notification(s) sent in Yms`
-- Look for `[Cleanup] Cleanup completed in Xms`
+- Look for `[TimerCheck] Timer check completed: X notification(s) sent in Yms` (logged when X > 0, or always with `NOTIFICATION_DEBUG=true`)
+- Look for `[Cleanup] Cleanup completed in Xms` (logged when something was cleaned, or always with `NOTIFICATION_DEBUG=true`)
 
 ## Log Analysis
 
