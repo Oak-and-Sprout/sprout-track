@@ -421,7 +421,11 @@ export async function getAuthenticatedUser(req: NextRequest): Promise<AuthResult
           planType,
         };
       } catch (jwtError) {
-        console.error('JWT verification error:', jwtError);
+        // An expired access token is routine (the client refreshes it), so it is not
+        // logged; anything else (bad signature, malformed token) still is.
+        if (!(jwtError instanceof jwt.TokenExpiredError)) {
+          console.error('JWT verification error:', jwtError);
+        }
         return { authenticated: false, error: 'Invalid or expired token' };
       }
     }
