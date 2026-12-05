@@ -49,11 +49,13 @@ if [ "$STASHED" = true ]; then
     # Note: We continue even if there are conflicts
 fi
 
-# Install dependencies
+# Install dependencies exactly as locked. `npm install` may rewrite package-lock.json
+# (other npm versions format it differently), and that local change is stashed and
+# popped again on every later update, where it can conflict with the pulled lock file.
 echo "Installing dependencies..."
-npm install
+npm ci
 if [ $? -ne 0 ]; then
-    echo "Error: npm install failed!"
+    echo "Error: npm ci failed!"
     "$SCRIPT_DIR/service.sh" start
     exit 1
 fi
