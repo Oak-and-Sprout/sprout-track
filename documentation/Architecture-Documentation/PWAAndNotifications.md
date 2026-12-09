@@ -119,7 +119,7 @@ Runs on a schedule (via Docker dcron) to check for overdue timers:
 | Feed timer | Last `FeedLog.time` (breast feeds use `startTime`) in the baby's `feedTimerTypes` categories; the last `FoodLog.time` too when those include food | `Baby.feedWarningTime` (default "03:00") |
 | Diaper timer | Last `DiaperLog.time` | `Baby.diaperWarningTime` (default "02:00") |
 | Medicine timer | Last `MedicineLog.time` | `Medicine.doseMinTime` |
-| Pump timer | Latest `PumpLog.endTime`; a record without an end time counts from its `startTime` (same as the pump tile) | `Baby.pumpWarningTime` (default "03:00") |
+| Pump timer | Latest `PumpLog` by `startTime`: its `endTime`, or `startTime` while it has none (same as the pump tile) | `Baby.pumpWarningTime` (default "03:00") |
 
 The feed timer check is skipped while a baby has an active breastfeeding session (`ActiveBreastFeed`).
 

@@ -1685,7 +1685,7 @@
   "notification.timer.feed.title": "Timer alimentazione scaduto",
   "notification.timer.medicine.body": "{babyName} può riprendere {medicineName} (ultima dose {timeElapsed} fa)",
   "notification.timer.medicine.title": "Timer farmaco",
-  "notification.timer.pump.body": "Ultima sessione di estrazione per {babyName} {timeElapsed} fa",
+  "notification.timer.pump.body": "L'ultima sessione di estrazione per {babyName} è stata {timeElapsed} fa",
   "notification.timer.pump.title": "Timer estrazione scaduto",
   "notification.wake.body": "{babyName} si è svegliato{byActor}",
   "notification.wake.duration.body": "{babyName} si è svegliato dopo aver dormito {duration}{byActor}",

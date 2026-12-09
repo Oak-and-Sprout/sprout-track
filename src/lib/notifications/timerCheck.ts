@@ -136,27 +136,22 @@ async function getLastActivityTime(
       });
       return lastDiaper?.time || null;
     } else if (activityType === 'pump') {
-      // Same reference point as the pump tile (findLatestPumpTime): the end of
-      // the latest session, or the start time for a record without an end
-      // time (an in-progress session or an older entry). That is the largest
-      // of the latest end time and the latest start of an open record.
-      const [lastEnded, lastOpen] = await Promise.all([
-        prisma.pumpLog.findFirst({
-          where: { babyId, deletedAt: null, endTime: { not: null } },
-          orderBy: { endTime: 'desc' },
-          select: { endTime: true },
-        }),
-        prisma.pumpLog.findFirst({
-          where: { babyId, deletedAt: null, endTime: null },
-          orderBy: { startTime: 'desc' },
-          select: { startTime: true },
-        }),
-      ]);
-      const candidates = [lastEnded?.endTime, lastOpen?.startTime].filter(
-        (time): time is Date => time instanceof Date
-      );
-      if (candidates.length === 0) return null;
-      return new Date(Math.max(...candidates.map((time) => time.getTime())));
+      const lastPump = await prisma.pumpLog.findFirst({
+        where: {
+          babyId,
+          deletedAt: null,
+        },
+        orderBy: {
+          startTime: 'desc',
+        },
+        select: {
+          startTime: true,
+          endTime: true,
+        },
+      });
+      // Like the pump tile: count from the end of the session, or from its
+      // start while it has no end time (in progress, or an older entry)
+      return lastPump ? (lastPump.endTime ?? lastPump.startTime) : null;
     }
     return null;
   } catch (error) {
@@ -284,13 +279,13 @@ async function sendTimerNotification(
   // Format time elapsed using localized strings
   const timeElapsed = formatTimeElapsed(timeSinceActivity, userLanguage);
 
-  // Get localized title based on event type
   const activityType =
     eventType === NotificationEventType.FEED_TIMER_EXPIRED
       ? 'feed'
       : eventType === NotificationEventType.PUMP_TIMER_EXPIRED
         ? 'pump'
         : 'diaper';
+  // Get localized title based on event type
   const titleKey = `notification.timer.${activityType}.title`;
   // The baby is not the one who pumps, so the shared "{babyName} hasn't had
   // a {activityType}" body does not fit; pump has its own sentence.

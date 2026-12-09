@@ -1685,7 +1685,7 @@
   "notification.timer.feed.title": "Fütterungstimer abgelaufen",
   "notification.timer.medicine.body": "{babyName} kann wieder {medicineName} bekommen (letzte Dosis vor {timeElapsed})",
   "notification.timer.medicine.title": "Medikamententimer",
-  "notification.timer.pump.body": "Letzte Abpumpsitzung für {babyName} vor {timeElapsed}",
+  "notification.timer.pump.body": "Die letzte Abpumpsitzung für {babyName} war vor {timeElapsed}",
   "notification.timer.pump.title": "Abpumptimer abgelaufen",
   "notification.wake.body": "{babyName} ist wach{byActor}",
   "notification.wake.duration.body": "{babyName} ist wach nach {duration} Schlaf{byActor}",

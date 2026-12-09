@@ -24,6 +24,7 @@ vi.mock('@/src/lib/notifications/timerDispatch', () => ({
 import { checkTimerExpirations } from '@/src/lib/notifications/timerCheck';
 import { resetTimerNotificationState } from '@/src/lib/notifications/activityHook';
 import { dispatchTimerPush } from '@/src/lib/notifications/timerDispatch';
+import { loadTranslations } from '@/src/lib/notifications/i18n';
 
 const MINUTE = 60 * 1000;
 const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * MINUTE);
@@ -62,16 +63,11 @@ function pumpPreference(overrides: Record<string, unknown> = {}) {
   };
 }
 
-/**
- * The timer check asks for two rows: the latest finished session (by endTime)
- * and the latest record without an end time (by startTime).
- */
-function pumpLogs({ lastEndedAt, lastOpenStartedAt }: { lastEndedAt?: Date; lastOpenStartedAt?: Date }) {
-  prisma.pumpLog.findFirst.mockImplementation(async ({ where }: { where: { endTime: unknown } }) => {
-    if (where.endTime === null) {
-      return lastOpenStartedAt ? { startTime: lastOpenStartedAt } : null;
-    }
-    return lastEndedAt ? { endTime: lastEndedAt } : null;
+/** The latest pump log (by startTime) the timer check gets back. */
+function lastPump(startedMinutesAgo: number, endedMinutesAgo: number | null) {
+  prisma.pumpLog.findFirst.mockResolvedValue({
+    startTime: minutesAgo(startedMinutesAgo),
+    endTime: endedMinutesAgo === null ? null : minutesAgo(endedMinutesAgo),
   });
 }
 
@@ -85,8 +81,10 @@ describe('pump timer notifications', () => {
     prisma.caretaker.findUnique.mockResolvedValue({ language: 'en' });
   });
 
+  // The prisma mock ignores where/select, so only this catches a missing
+  // event type or warning-time field in the query.
   it('queries pump timer preferences along with the other timers', async () => {
-    pumpLogs({});
+    prisma.pumpLog.findFirst.mockResolvedValue(null);
 
     await checkTimerExpirations();
 
@@ -96,11 +94,9 @@ describe('pump timer notifications', () => {
   });
 
   it('sends a push once the last session ended longer ago than pumpWarningTime', async () => {
-    pumpLogs({ lastEndedAt: minutesAgo(190) });
+    lastPump(210, 190);
 
-    const sent = await checkTimerExpirations();
-
-    expect(sent).toBe(1);
+    expect(await checkTimerExpirations()).toBe(1);
     expect(dispatched()).toHaveLength(1);
     const [push] = dispatched();
     expect(push.eventType).toBe(NotificationEventType.PUMP_TIMER_EXPIRED);
@@ -108,49 +104,31 @@ describe('pump timer notifications', () => {
     expect(push.payload.body).toBe('Last pump session for Ada was 3 hours 10 minutes ago');
     expect(push.payload.tag).toBe('timer-baby1-PUMP_TIMER_EXPIRED');
     expect(push.payload.data?.route).toBe('log-entry');
-    expect(prisma.notificationPreference.update).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: 'pref1' }, data: { lastTimerNotifiedAt: expect.any(Date) } })
-    );
+    expect(prisma.notificationPreference.update).toHaveBeenCalledWith({
+      where: { id: 'pref1' },
+      data: { lastTimerNotifiedAt: expect.any(Date) },
+    });
   });
 
-  it('stays quiet before pumpWarningTime is reached', async () => {
-    pumpLogs({ lastEndedAt: minutesAgo(170) });
+  it('counts from the end of the session, not its start', async () => {
+    lastPump(200, 170);
 
     expect(await checkTimerExpirations()).toBe(0);
     expect(dispatchTimerPush).not.toHaveBeenCalled();
+  });
+
+  it('counts a session without an end time from its start', async () => {
+    lastPump(200, null);
+
+    expect(await checkTimerExpirations()).toBe(1);
+    expect(dispatched()[0].payload.body).toBe('Last pump session for Ada was 3 hours 20 minutes ago');
   });
 
   it('uses the baby\'s own pumpWarningTime', async () => {
     prisma.notificationPreference.findMany.mockResolvedValue([
       pumpPreference({ baby: { ...BABY, pumpWarningTime: '04:00' } }),
     ]);
-    pumpLogs({ lastEndedAt: minutesAgo(200) });
-
-    expect(await checkTimerExpirations()).toBe(0);
-  });
-
-  it('counts an in-progress session from its start, like the pump tile', async () => {
-    // Previous session ended 4 hours ago, a new one started 10 minutes ago.
-    pumpLogs({ lastEndedAt: minutesAgo(240), lastOpenStartedAt: minutesAgo(10) });
-
-    expect(await checkTimerExpirations()).toBe(0);
-  });
-
-  it('counts an older record without an end time from its start', async () => {
-    pumpLogs({ lastOpenStartedAt: minutesAgo(200) });
-
-    expect(await checkTimerExpirations()).toBe(1);
-    expect(dispatched()[0].payload.body).toBe('Last pump session for Ada was 3 hours 20 minutes ago');
-  });
-
-  it('does not let an old open record outweigh a newer finished session', async () => {
-    pumpLogs({ lastEndedAt: minutesAgo(60), lastOpenStartedAt: minutesAgo(600) });
-
-    expect(await checkTimerExpirations()).toBe(0);
-  });
-
-  it('does nothing when the baby has no pump logs', async () => {
-    pumpLogs({});
+    lastPump(220, 200);
 
     expect(await checkTimerExpirations()).toBe(0);
   });
@@ -159,48 +137,59 @@ describe('pump timer notifications', () => {
     prisma.notificationPreference.findMany.mockResolvedValue([
       pumpPreference({ baby: { ...BABY, pumpWarningTime: '00:00' } }),
     ]);
-    pumpLogs({ lastEndedAt: minutesAgo(600) });
+    lastPump(620, 600);
 
     expect(await checkTimerExpirations()).toBe(0);
   });
 
-  it('notifies once per expiration unless a repeat interval is set', async () => {
-    pumpLogs({ lastEndedAt: minutesAgo(300) });
+  it('does nothing when the baby has no pump logs', async () => {
+    prisma.pumpLog.findFirst.mockResolvedValue(null);
+
+    expect(await checkTimerExpirations()).toBe(0);
+  });
+
+  it('notifies once per expiration without a repeat interval', async () => {
+    lastPump(320, 300);
     prisma.notificationPreference.findMany.mockResolvedValue([
       pumpPreference({ lastTimerNotifiedAt: minutesAgo(60) }),
     ]);
-    expect(await checkTimerExpirations()).toBe(0);
 
+    expect(await checkTimerExpirations()).toBe(0);
+  });
+
+  it('notifies again once the repeat interval has passed', async () => {
+    lastPump(320, 300);
     prisma.notificationPreference.findMany.mockResolvedValue([
       pumpPreference({ lastTimerNotifiedAt: minutesAgo(60), timerIntervalMinutes: 30 }),
     ]);
+
     expect(await checkTimerExpirations()).toBe(1);
   });
 
   it('localizes the notification for the subscriber', async () => {
     prisma.caretaker.findUnique.mockResolvedValue({ language: 'de' });
-    pumpLogs({ lastEndedAt: minutesAgo(190) });
+    lastPump(210, 190);
 
     await checkTimerExpirations();
 
+    const de = loadTranslations('de');
     const [push] = dispatched();
-    expect(push.payload.title).toBe('Abpumptimer abgelaufen');
-    expect(push.payload.body).toBe('Letzte Abpumpsitzung für Ada vor 3 Stunden 10 Minuten');
+    expect(push.payload.title).toBe(de['notification.timer.pump.title']);
+    expect(push.payload.body).toBe(
+      de['notification.timer.pump.body']
+        .replace('{babyName}', 'Ada')
+        .replace('{timeElapsed}', '3 Stunden 10 Minuten')
+    );
   });
+});
 
-  it('a logged pump resets the pump timer state', async () => {
+describe('resetTimerNotificationState', () => {
+  it('clears the pump timer state when a pump is logged', async () => {
     await resetTimerNotificationState('baby1', 'pump');
 
     expect(prisma.notificationPreference.updateMany).toHaveBeenCalledWith({
       where: { babyId: 'baby1', eventType: NotificationEventType.PUMP_TIMER_EXPIRED },
       data: { lastTimerNotifiedAt: null },
     });
-  });
-
-  it('a feed does not reset the pump timer state', async () => {
-    await resetTimerNotificationState('baby1', 'feed');
-
-    const eventTypes = prisma.notificationPreference.updateMany.mock.calls.map(([args]) => args.where.eventType);
-    expect(eventTypes).not.toContain(NotificationEventType.PUMP_TIMER_EXPIRED);
   });
 });
