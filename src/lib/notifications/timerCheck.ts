@@ -73,12 +73,12 @@ function parseDoseMinTime(doseMinTime: string): number {
 /**
  * Get the most recent activity time for a baby
  * @param babyId - The baby ID
- * @param activityType - Type of activity ('feed' or 'diaper')
+ * @param activityType - Type of activity ('feed', 'diaper' or 'pump')
  * @returns Date of last activity, or null if no activity found
  */
 async function getLastActivityTime(
   babyId: string,
-  activityType: 'feed' | 'diaper'
+  activityType: 'feed' | 'diaper' | 'pump'
 ): Promise<Date | null> {
   try {
     if (activityType === 'feed') {
@@ -135,6 +135,28 @@ async function getLastActivityTime(
         },
       });
       return lastDiaper?.time || null;
+    } else if (activityType === 'pump') {
+      // Same reference point as the pump tile (findLatestPumpTime): the end of
+      // the latest session, or the start time for a record without an end
+      // time (an in-progress session or an older entry). That is the largest
+      // of the latest end time and the latest start of an open record.
+      const [lastEnded, lastOpen] = await Promise.all([
+        prisma.pumpLog.findFirst({
+          where: { babyId, deletedAt: null, endTime: { not: null } },
+          orderBy: { endTime: 'desc' },
+          select: { endTime: true },
+        }),
+        prisma.pumpLog.findFirst({
+          where: { babyId, deletedAt: null, endTime: null },
+          orderBy: { startTime: 'desc' },
+          select: { startTime: true },
+        }),
+      ]);
+      const candidates = [lastEnded?.endTime, lastOpen?.startTime].filter(
+        (time): time is Date => time instanceof Date
+      );
+      if (candidates.length === 0) return null;
+      return new Date(Math.max(...candidates.map((time) => time.getTime())));
     }
     return null;
   } catch (error) {
@@ -219,11 +241,11 @@ async function getUserLanguage(
  * @param preference - Notification preference (subscription is null for native-only preferences)
  * @param owner - Resolved owner (subscription when present, else the preference's own columns)
  * @param baby - Baby information
- * @param eventType - Event type (FEED_TIMER_EXPIRED or DIAPER_TIMER_EXPIRED)
+ * @param eventType - Event type (FEED_TIMER_EXPIRED, DIAPER_TIMER_EXPIRED or PUMP_TIMER_EXPIRED)
  * @param lastActivityTime - When the last activity occurred
  * @param thresholdMinutes - Threshold in minutes
  * @param nativeSent - Owner keys already sent a native push for this timer
- *   check (one Set per feed/diaper timer pass across all preferences for
+ *   check (one Set per feed/diaper/pump timer pass across all preferences for
  *   that baby+eventType) — a web preference and a native preference for the
  *   same owner must not double-push the same device.
  */
@@ -263,20 +285,27 @@ async function sendTimerNotification(
   const timeElapsed = formatTimeElapsed(timeSinceActivity, userLanguage);
 
   // Get localized title based on event type
-  const titleKey =
-    eventType === NotificationEventType.FEED_TIMER_EXPIRED
-      ? 'notification.timer.feed.title'
-      : 'notification.timer.diaper.title';
   const activityType =
-    eventType === NotificationEventType.FEED_TIMER_EXPIRED ? 'feed' : 'diaper';
+    eventType === NotificationEventType.FEED_TIMER_EXPIRED
+      ? 'feed'
+      : eventType === NotificationEventType.PUMP_TIMER_EXPIRED
+        ? 'pump'
+        : 'diaper';
+  const titleKey = `notification.timer.${activityType}.title`;
+  // The baby is not the one who pumps, so the shared "{babyName} hasn't had
+  // a {activityType}" body does not fit; pump has its own sentence.
+  const body =
+    activityType === 'pump'
+      ? t('notification.timer.pump.body', userLanguage, { babyName, timeElapsed })
+      : t('notification.timer.body', userLanguage, {
+          babyName,
+          activityType,
+          timeElapsed,
+        });
 
   const payload: NotificationPayload = {
     title: t(titleKey, userLanguage),
-    body: t('notification.timer.body', userLanguage, {
-      babyName,
-      activityType,
-      timeElapsed,
-    }),
+    body,
     icon: '/sprout-128.png',
     badge: '/sprout-128.png',
     tag: `timer-${baby.id}-${eventType}`, // Same tag for deduplication
@@ -324,6 +353,7 @@ export async function checkTimerExpirations(): Promise<number> {
             NotificationEventType.FEED_TIMER_EXPIRED,
             NotificationEventType.DIAPER_TIMER_EXPIRED,
             NotificationEventType.MEDICINE_TIMER_EXPIRED,
+            NotificationEventType.PUMP_TIMER_EXPIRED,
           ],
         },
         enabled: true,
@@ -346,6 +376,7 @@ export async function checkTimerExpirations(): Promise<number> {
             lastName: true,
             feedWarningTime: true,
             diaperWarningTime: true,
+            pumpWarningTime: true,
             familyId: true,
             family: { select: { slug: true } },
           },
@@ -566,6 +597,86 @@ export async function checkTimerExpirations(): Promise<number> {
           }
         } else {
           console.log(`[TimerCheck] Diaper timer check skipped: lastDiaperTime=${lastDiaperTime}, threshold=${thresholdMinutes}`);
+        }
+      }
+
+      // Check pump timer
+      if (eventMap.has(NotificationEventType.PUMP_TIMER_EXPIRED)) {
+        const pumpPreferences = eventMap.get(NotificationEventType.PUMP_TIMER_EXPIRED)!;
+        const thresholdMinutes = parseWarningTime(baby.pumpWarningTime);
+        console.log(`[TimerCheck] Checking pump timer for baby ${babyId} (threshold: ${thresholdMinutes} minutes)`);
+        const lastPumpTime = await getLastActivityTime(babyId, 'pump');
+
+        if (thresholdMinutes < 0) {
+          console.warn(`[TimerCheck] Pump timer check skipped for baby ${babyId}: invalid warning time configuration`);
+        } else if (lastPumpTime && thresholdMinutes > 0) {
+          const timeSinceLastPump = (Date.now() - lastPumpTime.getTime()) / (1000 * 60);
+          console.log(`[TimerCheck] Last pump: ${timeSinceLastPump.toFixed(1)} minutes ago (threshold: ${thresholdMinutes} minutes)`);
+
+          const nativeSentPump = new Set<string>();
+          for (const preference of pumpPreferences) {
+            const owner = resolvePreferenceOwner(preference);
+            if (!preference.subscription && !owner.caretakerId && !owner.accountId) {
+              console.warn(`[TimerCheck] Preference ${preference.id} has no subscription and no owner, skipping`);
+              continue;
+            }
+
+            const eligible = isNotificationEligible(
+              preference.lastTimerNotifiedAt,
+              preference.timerIntervalMinutes,
+              lastPumpTime,
+              thresholdMinutes
+            );
+
+            console.log(`[TimerCheck] Pump timer preference ${preference.id}: eligible=${eligible}, lastNotified=${preference.lastTimerNotifiedAt}, interval=${preference.timerIntervalMinutes}`);
+
+            if (eligible) {
+              try {
+                console.log(`[TimerCheck] Sending pump timer notification for preference ${preference.id}...`);
+
+                // Update lastTimerNotifiedAt BEFORE sending to prevent duplicate notifications
+                // if the app crashes between send and update (race condition fix)
+                const previousNotifiedAt = preference.lastTimerNotifiedAt;
+                const newNotifiedAt = new Date();
+                await prisma.notificationPreference.update({
+                  where: { id: preference.id },
+                  data: { lastTimerNotifiedAt: newNotifiedAt },
+                });
+
+                try {
+                  await sendTimerNotification(
+                    {
+                      id: preference.id,
+                      subscription: preference.subscription,
+                    },
+                    owner,
+                    baby,
+                    NotificationEventType.PUMP_TIMER_EXPIRED,
+                    lastPumpTime,
+                    thresholdMinutes,
+                    nativeSentPump
+                  );
+                  notificationsSent++;
+                  console.log(`[TimerCheck] Pump timer notification sent successfully (total: ${notificationsSent})`);
+                } catch (sendError) {
+                  // Rollback lastTimerNotifiedAt if send fails
+                  console.error(`[TimerCheck] Send failed, rolling back lastTimerNotifiedAt for preference ${preference.id}`);
+                  await prisma.notificationPreference.update({
+                    where: { id: preference.id },
+                    data: { lastTimerNotifiedAt: previousNotifiedAt },
+                  });
+                  throw sendError;
+                }
+              } catch (error) {
+                console.error(
+                  `[TimerCheck] Error sending pump timer notification for preference ${preference.id}:`,
+                  error
+                );
+              }
+            }
+          }
+        } else {
+          console.log(`[TimerCheck] Pump timer check skipped: lastPumpTime=${lastPumpTime}, threshold=${thresholdMinutes}`);
         }
       }
 

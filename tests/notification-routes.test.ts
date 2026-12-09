@@ -11,7 +11,7 @@ describe('routeForNotification', () => {
   });
 
   it('only ever returns an allow-listed route', () => {
-    for (const kind of ['medicine', 'feed', 'diaper', 'activity', 'nonsense', '']) {
+    for (const kind of ['medicine', 'feed', 'diaper', 'pump', 'activity', 'nonsense', '']) {
       expect(NOTIFICATION_ROUTES).toContain(routeForNotification(kind));
     }
   });

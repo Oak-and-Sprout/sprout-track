@@ -11,6 +11,7 @@ const BY_KIND: Record<string, (typeof NOTIFICATION_ROUTES)[number]> = {
   medicine: 'medicine',
   feed: 'log-entry',
   diaper: 'log-entry',
+  pump: 'log-entry',
   activity: 'log-entry',
 };
 

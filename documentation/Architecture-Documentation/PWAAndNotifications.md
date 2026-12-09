@@ -86,7 +86,7 @@ Granular control per subscription, per baby, per event type:
 NotificationPreference {
   subscriptionId     → Which device/browser
   babyId             → Which baby
-  eventType          → ACTIVITY_CREATED | FEED_TIMER_EXPIRED | DIAPER_TIMER_EXPIRED | MEDICINE_TIMER_EXPIRED
+  eventType          → ACTIVITY_CREATED | FEED_TIMER_EXPIRED | DIAPER_TIMER_EXPIRED | MEDICINE_TIMER_EXPIRED | PUMP_TIMER_EXPIRED
   activityTypes      → JSON array of specific activity types (null = all)
   timerIntervalMinutes → Minutes between repeat timer notifications
   enabled            → On/off toggle
@@ -119,6 +119,7 @@ Runs on a schedule (via Docker dcron) to check for overdue timers:
 | Feed timer | Last `FeedLog.time` (breast feeds use `startTime`) in the baby's `feedTimerTypes` categories; the last `FoodLog.time` too when those include food | `Baby.feedWarningTime` (default "03:00") |
 | Diaper timer | Last `DiaperLog.time` | `Baby.diaperWarningTime` (default "02:00") |
 | Medicine timer | Last `MedicineLog.time` | `Medicine.doseMinTime` |
+| Pump timer | Latest `PumpLog.endTime`; a record without an end time counts from its `startTime` (same as the pump tile) | `Baby.pumpWarningTime` (default "03:00") |
 
 The feed timer check is skipped while a baby has an active breastfeeding session (`ActiveBreastFeed`).
 
