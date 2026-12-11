@@ -16,6 +16,7 @@ export const DEFAULT_ACTIVITY_TILE_ORDER = [
   'milestone',
   'medicine',
   'vaccine',
+  'potty',
 ] as const;
 
 export type DefaultActivityTileType = (typeof DEFAULT_ACTIVITY_TILE_ORDER)[number];
