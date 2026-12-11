@@ -88,7 +88,7 @@ const TABLE_IMPORT_ORDER = [
 const BOOLEAN_COLUMNS: Record<string, string[]> = {
   Account: ['verified', 'betaparticipant', 'closed'],
   Family: ['isActive'],
-  Baby: ['inactive'],
+  Baby: ['inactive', 'toddlerMode'],
   Caretaker: ['inactive'],
   Settings: ['enableDebugTimer', 'enableDebugTimezone', 'enableBreastMilkTracking'],
   BathLog: ['soapUsed', 'shampooUsed'],

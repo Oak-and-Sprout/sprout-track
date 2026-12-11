@@ -84,6 +84,7 @@ export type BabyResponse = Omit<Baby, 'birthDate' | 'createdAt' | 'updatedAt' | 
   feedWarningTime: string;
   diaperWarningTime: string;
   pumpWarningTime: string;
+  toddlerMode: boolean;
 };
 
 export interface BabyCreate {
@@ -97,6 +98,7 @@ export interface BabyCreate {
   pumpWarningTime?: string;
   feedTimerFrom?: string;
   feedTimerTypes?: string | null;
+  toddlerMode?: boolean;
 }
 
 export interface BabyUpdate extends Partial<BabyCreate> {

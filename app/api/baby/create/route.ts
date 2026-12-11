@@ -21,6 +21,7 @@ const CreateBabySchema = z.object({
     .nullable()
     .optional()
     .refine(isValidFeedTimerTypes, 'Invalid feed timer types'),
+  toddlerMode: z.boolean().optional(),
 });
 
 export async function POST(req: NextRequest): Promise<NextResponse<ApiResponse<Baby>>> {

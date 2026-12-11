@@ -18,6 +18,7 @@ import {
   DEFAULT_ACTIVITY_TILE_ORDER,
   mergeMissingActivityTiles,
 } from '@/src/utils/activityTileOrder';
+import { isTileHiddenForBaby } from '@/src/utils/toddlerMode';
 
 interface ActivityTileGroupProps {
   selectedBaby: {
@@ -26,6 +27,7 @@ interface ActivityTileGroupProps {
     diaperWarningTime?: string | number;
     pumpWarningTime?: string | number;
     feedTimerFrom?: string;
+    toddlerMode?: boolean;
   } | null;
   sleepingBabies: Set<string>;
   feedingBabies?: Set<string>;
@@ -928,6 +930,7 @@ export function ActivityTileGroup({
         {/* Render activity tiles based on order and visibility */}
         {activityOrder
           .filter(activity => activity !== 'photo' || photosEnabled)
+          .filter(activity => !isTileHiddenForBaby(activity, selectedBaby))
           .map(activity => renderActivityTile(activity))}
 
         {/* Configure Button for customizing activity tiles */}
