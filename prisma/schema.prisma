@@ -59,6 +59,19 @@ enum DiaperType {
   DRY
 }
 
+// Potty log outcome (issue #301): went in the potty, an accident, or a try with nothing
+enum PottyOutcome {
+  SUCCESS
+  ACCIDENT
+  ATTEMPT
+}
+
+enum PottyWhat {
+  WET
+  DIRTY
+  BOTH
+}
+
 enum Mood {
   HAPPY
   CALM
@@ -197,6 +210,7 @@ model Family {
   sleepLogs      SleepLog[]
   feedLogs       FeedLog[]
   diaperLogs     DiaperLog[]
+  pottyLogs      PottyLog[]
   moodLogs       MoodLog[]
   notes          Note[]
   milestones     Milestone[]
@@ -265,6 +279,7 @@ model Baby {
   sleepLogs    SleepLog[]
   feedLogs     FeedLog[]
   diaperLogs   DiaperLog[]
+  pottyLogs    PottyLog[]
   moodLogs     MoodLog[]
   notes        Note[]
   milestones   Milestone[]
@@ -317,6 +332,7 @@ model Caretaker {
   sleepLogs     SleepLog[]
   feedLogs      FeedLog[]
   diaperLogs    DiaperLog[]
+  pottyLogs     PottyLog[]
   moodLogs      MoodLog[]
   notes         Note[]
   milestones    Milestone[]
@@ -457,6 +473,32 @@ model DiaperLog {
   familyId String? // Nullable initially for migration
 
   // Relationships
+  baby        Baby       @relation(fields: [babyId], references: [id], onDelete: Cascade)
+  babyId      String
+  caretaker   Caretaker? @relation(fields: [caretakerId], references: [id])
+  caretakerId String?
+
+  @@index([time])
+  @@index([babyId])
+  @@index([caretakerId])
+  @@index([deletedAt])
+  @@index([familyId])
+}
+
+// Potty training and elimination communication (issue #301)
+model PottyLog {
+  id        String       @id @default(uuid())
+  time      DateTime
+  outcome   PottyOutcome
+  what      PottyWhat?
+  notes     String?
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+  deletedAt DateTime?
+
+  family   Family? @relation(fields: [familyId], references: [id])
+  familyId String?
+
   baby        Baby       @relation(fields: [babyId], references: [id], onDelete: Cascade)
   babyId      String
   caretaker   Caretaker? @relation(fields: [caretakerId], references: [id])

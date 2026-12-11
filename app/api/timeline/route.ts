@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '../db';
-import { ApiResponse, SleepLogResponse, FeedLogResponse, DiaperLogResponse, NoteResponse, BathLogResponse, PumpLogResponse, PlayLogResponse, MilestoneResponse, MeasurementResponse, MedicineLogResponse, MedicineResponse, BreastMilkAdjustmentResponse, VaccineLogResponse, FoodLogResponse, PhotoLogResponse, TimelinePhotoInfo } from '../types';
+import { ApiResponse, SleepLogResponse, FeedLogResponse, DiaperLogResponse, PottyLogResponse, NoteResponse, BathLogResponse, PumpLogResponse, PlayLogResponse, MilestoneResponse, MeasurementResponse, MedicineLogResponse, MedicineResponse, BreastMilkAdjustmentResponse, VaccineLogResponse, FoodLogResponse, PhotoLogResponse, TimelinePhotoInfo } from '../types';
 import { withAuthContext, AuthResult } from '../utils/auth';
 import { toUTC, formatForResponse } from '../utils/timezone';
 import { buildLinkTargets, groupPhotoLinks, photoLogHasLivePhotos } from './timeline-photo-links';
@@ -78,7 +78,7 @@ function caretakerBadgeFields(caretaker: { name?: string | null; loginId?: strin
 
 // Extended activity types with caretaker information
 type ActivityTypeWithCaretaker = (
-  SleepLogResponse | FeedLogResponse | DiaperLogResponse | NoteResponse | BathLogResponse | PumpLogResponse | PlayLogResponse | MilestoneResponse | MeasurementResponse | MedicineLogResponse | BreastMilkAdjustmentResponse | VaccineLogResponse | FoodLogResponse
+  SleepLogResponse | FeedLogResponse | DiaperLogResponse | PottyLogResponse | NoteResponse | BathLogResponse | PumpLogResponse | PlayLogResponse | MilestoneResponse | MeasurementResponse | MedicineLogResponse | BreastMilkAdjustmentResponse | VaccineLogResponse | FoodLogResponse
   | (Omit<PhotoLogResponse, 'photos'> & { photoLogId: string; photos: TimelinePhotoInfo[] })
 ) & {
   caretakerId?: string | null;
@@ -225,7 +225,7 @@ async function handleGet(req: NextRequest, authContext: AuthResult) {
 
     // Get recent activities from each type with caretaker information
     const emptyPromise = Promise.resolve([]);
-    const [sleepLogs, feedLogs, diaperLogs, noteLogs, bathLogs, pumpLogs, playLogs, milestoneLogs, measurementLogs, medicineLogs, breastMilkAdjustments, vaccineLogs, foodLogs, photoLogs] = await Promise.all([
+    const [sleepLogs, feedLogs, diaperLogs, noteLogs, bathLogs, pumpLogs, playLogs, milestoneLogs, measurementLogs, medicineLogs, breastMilkAdjustments, vaccineLogs, foodLogs, photoLogs, pottyLogs] = await Promise.all([
       shouldFetch('sleep') ? prisma.sleepLog.findMany({
         where: {
           babyId,
@@ -479,6 +479,23 @@ async function handleGet(req: NextRequest, authContext: AuthResult) {
           caretaker: true
         },
         orderBy: { time: 'desc' }
+      }) : emptyPromise,
+      shouldFetch('potty') ? prisma.pottyLog.findMany({
+        where: {
+          babyId,
+          ...(startDateUTC && endDateUTC ? {
+            time: {
+              gte: startDateUTC,
+              lte: endDateUTC
+            }
+          } : {}),
+          familyId, // Filter by the verified family ID
+          deletedAt: null,
+        },
+        include: {
+          caretaker: true
+        },
+        orderBy: { time: 'desc' }
       }) : emptyPromise
     ]);
     
@@ -543,6 +560,20 @@ async function handleGet(req: NextRequest, authContext: AuthResult) {
           caretakerId: log.caretakerId,
           ...caretakerBadgeFields(caretaker),
           photos: photosFor('feed', log.id),
+        };
+      });
+
+    const formattedPottyLogs: ActivityTypeWithCaretaker[] = pottyLogs
+      .map(log => {
+        const { caretaker, ...logWithoutCaretaker } = log;
+        return {
+          ...logWithoutCaretaker,
+          time: formatForResponse(log.time) || '',
+          createdAt: formatForResponse(log.createdAt) || '',
+          updatedAt: formatForResponse(log.updatedAt) || '',
+          deletedAt: formatForResponse(log.deletedAt),
+          caretakerId: log.caretakerId,
+          ...caretakerBadgeFields(caretaker),
         };
       });
 
@@ -809,7 +840,8 @@ async function handleGet(req: NextRequest, authContext: AuthResult) {
       ...formattedBreastMilkAdjustments,
       ...formattedVaccineLogs,
       ...formattedFoodLogs,
-      ...formattedPhotoLogs
+      ...formattedPhotoLogs,
+      ...formattedPottyLogs
     ]
     .sort((a, b) => getActivityTime(b) - getActivityTime(a));
     
