@@ -38,6 +38,7 @@ const defaultFormData = {
   pumpWarningTime: '03:00',
   feedTimerFrom: 'start',
   feedTimerTypes: [...FEED_TIMER_CATEGORIES] as FeedTimerCategory[],
+  toddlerMode: false,
 };
 
 export default function BabyModal({
@@ -68,6 +69,7 @@ export default function BabyModal({
         pumpWarningTime: baby.pumpWarningTime || '03:00',
         feedTimerFrom: (baby as any).feedTimerFrom || 'start',
         feedTimerTypes: parseFeedTimerTypes((baby as any).feedTimerTypes) ?? [...FEED_TIMER_CATEGORIES],
+        toddlerMode: baby.toddlerMode ?? false,
       });
     } else if (!open) {
       setFormData(defaultFormData);
@@ -249,6 +251,20 @@ export default function BabyModal({
             value={formData.feedTimerTypes}
             onChange={(feedTimerTypes) => setFormData({ ...formData, feedTimerTypes })}
           />
+          <div className="flex items-center gap-3">
+            <input
+              type="checkbox"
+              id="toddlerMode"
+              checked={formData.toddlerMode}
+              onChange={(e) =>
+                setFormData({ ...formData, toddlerMode: e.target.checked })
+              }
+              className="h-4 w-4 rounded border-gray-300"
+            />
+            <label htmlFor="toddlerMode" className="text-sm text-gray-700">
+              {t('Toddler Mode (hides the Feed, Diaper and Pump tiles)')}
+            </label>
+          </div>
           {isEditing && (
             <div className="flex items-center gap-3">
               <input

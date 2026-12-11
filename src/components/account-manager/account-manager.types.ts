@@ -101,6 +101,7 @@ export interface BabyData {
   diaperWarningTime: string;
   pumpWarningTime: string;
   feedTimerTypes?: string | null;
+  toddlerMode?: boolean;
   age?: string;
 }
 

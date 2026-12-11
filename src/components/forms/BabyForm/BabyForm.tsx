@@ -52,6 +52,7 @@ const defaultFormData = {
   pumpWarningTime: '03:00',
   feedTimerFrom: 'start',
   feedTimerTypes: [...FEED_TIMER_CATEGORIES] as FeedTimerCategory[],
+  toddlerMode: false,
 };
 
 export default function BabyForm({
@@ -87,6 +88,7 @@ export default function BabyForm({
         pumpWarningTime: baby.pumpWarningTime || '03:00',
         feedTimerFrom: (baby as any).feedTimerFrom || 'start',
         feedTimerTypes: parseFeedTimerTypes((baby as any).feedTimerTypes) ?? [...FEED_TIMER_CATEGORIES],
+        toddlerMode: baby.toddlerMode ?? false,
       });
     } else if (!isOpen && !isSubmitting) {
       setFormData(defaultFormData);
@@ -261,6 +263,11 @@ export default function BabyForm({
               </select>
             </div>
           </div>
+          <label className="sb-fcheck">
+            <input type="checkbox" checked={formData.toddlerMode}
+              onChange={(e) => setFormData({ ...formData, toddlerMode: e.target.checked })} />
+            <span>{t('Toddler Mode (hides the Feed, Diaper and Pump tiles)')}</span>
+          </label>
           {isEditing && (
             <label className="sb-fcheck">
               <input type="checkbox" checked={formData.inactive}
@@ -425,6 +432,19 @@ export default function BabyForm({
             value={formData.feedTimerTypes}
             onChange={(feedTimerTypes) => setFormData({ ...formData, feedTimerTypes })}
           />
+          <div className="flex items-center space-x-2 mt-4">
+            <label className="form-label flex items-center cursor-pointer">
+              <input
+                type="checkbox"
+                className="form-checkbox h-4 w-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500"
+                checked={formData.toddlerMode}
+                onChange={(e) =>
+                  setFormData({ ...formData, toddlerMode: e.target.checked })
+                }
+              />
+              <span className="ml-2">{t('Toddler Mode (hides the Feed, Diaper and Pump tiles)')}</span>
+            </label>
+          </div>
           {isEditing && (
             <div className="flex items-center space-x-2 mt-4">
               <label className="form-label flex items-center cursor-pointer">
