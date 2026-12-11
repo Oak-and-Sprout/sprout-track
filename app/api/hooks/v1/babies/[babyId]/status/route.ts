@@ -3,7 +3,7 @@ import prisma from '../../../../../db';
 import { withApiKeyAuth, ApiKeyContext, validateBabyAccess } from '../../../auth';
 import { checkRateLimit } from '../../../rate-limiter';
 import { hookSuccess, hookError } from '../../../response';
-import { groupBreastFeedSessions, SESSION_TOLERANCE_MS } from '@/src/utils/feedSessionUtils';
+import { groupBreastFeedSessions, SESSION_TOLERANCE_MS, breastSessionIds, isLinkedBottleTopUp } from '@/src/utils/feedSessionUtils';
 
 function minutesAgo(date: Date): number {
   return Math.floor((Date.now() - date.getTime()) / 60000);
@@ -86,7 +86,7 @@ async function handleGet(req: NextRequest, ctx: ApiKeyContext, routeContext: any
   const [todaysFeeds, diapers, sleepLogs, bathCount, medicineCount, supplementCount] = await Promise.all([
     // Pre-buffered so a breast session straddling midnight groups with its
     // pre-midnight sibling row (and is then attributed to yesterday)
-    prisma.feedLog.findMany({ where: { babyId, deletedAt: null, time: { gte: new Date(today.getTime() - SESSION_TOLERANCE_MS) } }, select: { type: true, time: true, side: true } }),
+    prisma.feedLog.findMany({ where: { babyId, deletedAt: null, time: { gte: new Date(today.getTime() - SESSION_TOLERANCE_MS) } }, select: { type: true, time: true, side: true, sessionId: true } }),
     prisma.diaperLog.findMany({ where: { babyId, deletedAt: null, time: { gte: today } }, select: { type: true } }),
     prisma.sleepLog.findMany({
       where: {
@@ -196,6 +196,9 @@ async function handleGet(req: NextRequest, ctx: ApiKeyContext, routeContext: any
     ? Math.floor((Date.now() - activeBreastFeed.currentSideStartTime.getTime()) / 1000)
     : 0;
 
+  // A bottle top-up linked to a nursing session is part of that feed (#261)
+  const linkedIds = breastSessionIds(todaysFeeds);
+
   const data = {
     baby: {
       id: baby!.id,
@@ -215,7 +218,7 @@ async function handleGet(req: NextRequest, ctx: ApiKeyContext, routeContext: any
       date: localDateString(today, timezone),
       // A left+right nursing session is stored as two rows but is one feed;
       // sessions belong to the day they started
-      feeds: todaysFeeds.filter(f => f.type !== 'BREAST' && f.time >= today).length +
+      feeds: todaysFeeds.filter(f => f.type !== 'BREAST' && f.time >= today && !isLinkedBottleTopUp(f, linkedIds)).length +
         groupBreastFeedSessions(todaysFeeds).filter(s => s.time >= today).length,
       diapers: diapers.length,
       diapersByType,
