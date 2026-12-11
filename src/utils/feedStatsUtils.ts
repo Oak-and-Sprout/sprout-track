@@ -7,7 +7,7 @@
  */
 
 import { convertVolume } from './unit-conversion';
-import { groupBreastFeedSessions, BreastFeedLike } from './feedSessionUtils';
+import { groupBreastFeedSessions, BreastFeedLike, breastSessionIds, isLinkedBottleTopUp } from './feedSessionUtils';
 import { foodLogAmountsByUnit } from './foodLogUtils';
 
 /** Minimal shape of a feed activity needed for daily-stats aggregation. */
@@ -16,6 +16,7 @@ export interface FeedActivityLike {
   time?: string | Date;
   amount?: number | null;
   unitAbbr?: string | null;
+  sessionId?: string | null;
 }
 
 /** Minimal shape of a food-log activity needed for daily-stats aggregation. */
@@ -62,6 +63,10 @@ export function aggregateFeedStats(
   let solidsCount = 0;
   const solidsAmounts: Record<string, number> = {};
 
+  // Bottle top-ups linked to a nursing session count with that session (#261).
+  // Use the window so a session that started before midnight still links.
+  const linkedIds = breastSessionIds((windowActivities ?? activities) as BreastFeedLike[]);
+
   for (const raw of activities) {
     if (!raw || typeof raw !== 'object') continue;
 
@@ -85,7 +90,7 @@ export function aggregateFeedStats(
       const time = new Date(activity.time as string | Date);
       if (time >= startOfDay && time <= endOfDay) {
         if (activity.type === 'BOTTLE') {
-          milkFeedCount++;
+          if (!isLinkedBottleTopUp(activity, linkedIds)) milkFeedCount++;
           const entryUnit = activity.unitAbbr || 'OZ';
           const amount = activity.amount || 0;
           bottleFeedTotal += convertVolume(amount, entryUnit, preferredUnit);

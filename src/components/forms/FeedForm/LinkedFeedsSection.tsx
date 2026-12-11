@@ -17,8 +17,10 @@ import './feed-form.css';
 
 /**
  * Shown when editing a breast feed entry: lists the feeds linked into this
- * nursing session (counted as one feeding) and the nearest breast feeds before
- * and after it, with link/unlink actions.
+ * nursing session (counted as one feeding) and the nearest breast and bottle
+ * feeds before and after it, with link/unlink actions. A linked bottle is a
+ * top-up: it counts with the session, and its amount still counts as bottle
+ * volume (issue #261).
  *
  * Linking assigns all involved rows a shared sessionId. Unlinking gives the row
  * its own fresh sessionId, which also opts it out of the time-based grouping
@@ -60,12 +62,14 @@ export default function LinkedFeedsSection({
       const startDate = new Date(center - NEARBY_WINDOW_MS).toISOString();
       const endDate = new Date(center + NEARBY_WINDOW_MS).toISOString();
       const response = await fetch(
-        `/api/feed-log?babyId=${babyId}&type=BREAST&startDate=${startDate}&endDate=${endDate}`,
+        `/api/feed-log?babyId=${babyId}&startDate=${startDate}&endDate=${endDate}`,
         { headers: { 'Authorization': `Bearer ${authToken}` } }
       );
       if (!response.ok) throw new Error('Failed to fetch nearby feeds');
       const data = await response.json();
-      setNearbyFeeds(Array.isArray(data.data) ? data.data : []);
+      const rows: FeedLogResponse[] = Array.isArray(data.data) ? data.data : [];
+      // Breast feeds, plus bottles that can be linked as top-ups (#261)
+      setNearbyFeeds(rows.filter(f => f.type === 'BREAST' || f.type === 'BOTTLE'));
     } catch (error) {
       console.error('Error fetching nearby feeds:', error);
       setNearbyFeeds([]);
@@ -78,8 +82,8 @@ export default function LinkedFeedsSection({
     fetchNearbyFeeds();
   }, [fetchNearbyFeeds]);
 
-  // Persist a row's sessionId. The PUT handler nulls notes when absent from the
-  // body, so the row's existing notes are re-sent alongside.
+  // Persist a row's sessionId. The PUT handler nulls notes and bottleType when
+  // absent from the body, so the row's existing values are re-sent alongside.
   const putSessionId = async (row: FeedLogResponse, sessionId: string) => {
     const authToken = localStorage.getItem('authToken');
     const response = await fetch(`/api/feed-log?id=${row.id}`, {
@@ -88,19 +92,31 @@ export default function LinkedFeedsSection({
         'Content-Type': 'application/json',
         'Authorization': authToken ? `Bearer ${authToken}` : '',
       },
-      body: JSON.stringify({ sessionId, ...(row.notes ? { notes: row.notes } : {}) }),
+      body: JSON.stringify({
+        sessionId,
+        ...(row.notes ? { notes: row.notes } : {}),
+        ...(row.bottleType ? { bottleType: row.bottleType } : {}),
+      }),
     });
     if (!response.ok) throw new Error('Failed to update linked feeds');
   };
 
-  const sessions = groupBreastFeedSessions(nearbyFeeds);
+  const breastFeeds = nearbyFeeds.filter(f => f.type === 'BREAST');
+  const bottleFeeds = nearbyFeeds.filter(f => f.type === 'BOTTLE');
+  const sessions = groupBreastFeedSessions(breastFeeds);
   const mySession: BreastFeedSession<FeedLogResponse> | undefined =
     sessions.find(s => s.rows.some(r => r.id === activity.id));
-  const members = mySession?.rows ?? [];
-  const memberIds = new Set(members.map(r => r.id));
-  const otherFeeds = nearbyFeeds
-    .filter(f => !memberIds.has(f.id))
+  // Bottle top-ups join only an explicitly linked session (shared sessionId)
+  const linkedBottles = mySession?.sessionId
+    ? bottleFeeds.filter(f => f.sessionId === mySession.sessionId)
+    : [];
+  const members = [...(mySession?.rows ?? []), ...linkedBottles]
     .sort((a, b) => new Date(a.time).getTime() - new Date(b.time).getTime());
+  const memberIds = new Set(members.map(r => r.id));
+  const byTime = (a: FeedLogResponse, b: FeedLogResponse) =>
+    new Date(a.time).getTime() - new Date(b.time).getTime();
+  const otherFeeds = breastFeeds.filter(f => !memberIds.has(f.id)).sort(byTime);
+  const otherBottles = bottleFeeds.filter(f => !memberIds.has(f.id)).sort(byTime);
 
   const sessionStart = mySession ? mySession.time.getTime() : 0;
   const sessionEnd = members.length > 0
@@ -108,6 +124,8 @@ export default function LinkedFeedsSection({
     : 0;
   const feedBefore = [...otherFeeds].reverse().find(f => new Date(f.time).getTime() < sessionStart);
   const feedAfter = otherFeeds.find(f => new Date(f.time).getTime() > sessionEnd);
+  const bottleBefore = [...otherBottles].reverse().find(f => new Date(f.time).getTime() < sessionStart);
+  const bottleAfter = otherBottles.find(f => new Date(f.time).getTime() > sessionEnd);
 
   const handleLink = async (neighbor: FeedLogResponse) => {
     setBusyId(neighbor.id);
@@ -143,6 +161,10 @@ export default function LinkedFeedsSection({
   };
 
   const describeFeed = (feed: FeedLogResponse) => {
+    if (feed.type === 'BOTTLE') {
+      const amount = feed.amount ? ` • ${feed.amount} ${feed.unitAbbr || ''}`.trimEnd() : '';
+      return `${t('Bottle')}${amount} • ${formatDateTime(feed.time)}`;
+    }
     const side = feed.side === 'LEFT' ? t('Left Side') : feed.side === 'RIGHT' ? t('Right Side') : t('Breast');
     const seconds = feed.feedDuration || (feed.amount ? feed.amount * 60 : 0);
     const minutes = Math.round(seconds / 60);
@@ -204,12 +226,14 @@ export default function LinkedFeedsSection({
       <div className="space-y-1" role="group" aria-labelledby={sessionLabelId}>
         {members.map(m => renderRow(m, true))}
       </div>
-      {!readOnly && (feedBefore || feedAfter) && (
+      {!readOnly && (feedBefore || feedAfter || bottleBefore || bottleAfter) && (
         <>
           <Label className="form-label mt-3 block" id={nearbyLabelId}>{t('Nearby feeds')}</Label>
           <div className="space-y-1" role="group" aria-labelledby={nearbyLabelId}>
             {feedBefore && renderRow(feedBefore, false)}
+            {bottleBefore && renderRow(bottleBefore, false)}
             {feedAfter && renderRow(feedAfter, false)}
+            {bottleAfter && renderRow(bottleAfter, false)}
           </div>
         </>
       )}

@@ -17,7 +17,7 @@ import { Button } from '@/src/components/ui/button';
 import { Label } from '@/src/components/ui/label';
 import CardVisual from '@/src/components/reporting/CardVisual';
 import { useLocalization } from '@/src/context/localization';
-import { countBreastFeedSessions } from '@/src/utils/feedSessionUtils';
+import { countBreastFeedSessions, breastSessionIds, isLinkedBottleTopUp } from '@/src/utils/feedSessionUtils';
 import { isDirtyDiaper } from '@/src/utils/diaperStats';
 
 /**
@@ -316,8 +316,11 @@ const StatsTab: React.FC<StatsTabProps> = ({
       });
 
       // Count feedings — a left+right nursing session is two rows but one feed
+      // A bottle top-up linked to a nursing session is part of that feed (#261)
+      const linkedIds = breastSessionIds(dayActivities as any);
       const feedingsForDay = dayActivities.filter(a =>
-        ('type' in a && (a.type === 'BOTTLE' || a.type === 'SOLIDS'))
+        ('type' in a && (a.type === 'BOTTLE' || a.type === 'SOLIDS')) &&
+        !isLinkedBottleTopUp(a as any, linkedIds)
       ).length + countBreastFeedSessions(
         dayActivities.filter(a => 'type' in a && a.type === 'BREAST') as any
       );
