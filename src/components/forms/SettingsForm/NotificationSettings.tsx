@@ -743,6 +743,77 @@ export default function NotificationSettings({
                     )}
                   </div>
 
+                  {/* Pump Timer Expired Preference */}
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <Label
+                        className="text-sm"
+                        htmlFor={`pump-timer-expired-${device.id}-${baby.id}`}
+                      >
+                        {t('Pump Timer Expired')}
+                      </Label>
+                      <Switch
+                        id={`pump-timer-expired-${device.id}-${baby.id}`}
+                        checked={
+                          getPreference(
+                            device.id,
+                            baby.id,
+                            NotificationEventType.PUMP_TIMER_EXPIRED
+                          )?.enabled ?? false
+                        }
+                        onCheckedChange={(checked) =>
+                          handlePreferenceUpdate(
+                            device.id,
+                            baby.id,
+                            NotificationEventType.PUMP_TIMER_EXPIRED,
+                            { enabled: checked }
+                          )
+                        }
+                        disabled={loading}
+                      />
+                    </div>
+                    {getPreference(
+                      device.id,
+                      baby.id,
+                      NotificationEventType.PUMP_TIMER_EXPIRED
+                    )?.enabled && (
+                      <Select
+                        value={
+                          getPreference(
+                            device.id,
+                            baby.id,
+                            NotificationEventType.PUMP_TIMER_EXPIRED
+                          )?.timerIntervalMinutes?.toString() || 'null'
+                        }
+                        onValueChange={(value) =>
+                          handlePreferenceUpdate(
+                            device.id,
+                            baby.id,
+                            NotificationEventType.PUMP_TIMER_EXPIRED,
+                            {
+                              timerIntervalMinutes:
+                                value === 'null' ? null : parseInt(value),
+                            }
+                          )
+                        }
+                        disabled={loading}
+                      >
+                        <SelectTrigger className="w-full">
+                          <SelectValue placeholder={t('Repeat Interval')} />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="null">
+                            {t('Once per expiration')}
+                          </SelectItem>
+                          <SelectItem value="15">{t('Every 15 minutes')}</SelectItem>
+                          <SelectItem value="30">{t('Every 30 minutes')}</SelectItem>
+                          <SelectItem value="60">{t('Every hour')}</SelectItem>
+                          <SelectItem value="120">{t('Every 2 hours')}</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    )}
+                  </div>
+
                   {/* Medicine Timer Expired Preference */}
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">

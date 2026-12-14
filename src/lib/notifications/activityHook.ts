@@ -374,7 +374,7 @@ export async function notifyActivityCreated(
 /**
  * Reset timer notification state when relevant activity is logged
  * @param babyId - The baby ID
- * @param activityType - Type of activity (feed or diaper resets their respective timers)
+ * @param activityType - Type of activity (feed, diaper, medicine/supplement and pump reset their respective timers)
  */
 export async function resetTimerNotificationState(
   babyId: string,
@@ -407,6 +407,19 @@ export async function resetTimerNotificationState(
         where: {
           babyId,
           eventType: NotificationEventType.DIAPER_TIMER_EXPIRED,
+        },
+        data: {
+          lastTimerNotifiedAt: null,
+        },
+      });
+    }
+
+    // Pump activity resets pump timer
+    if (normalizedActivityType === 'pump') {
+      await prisma.notificationPreference.updateMany({
+        where: {
+          babyId,
+          eventType: NotificationEventType.PUMP_TIMER_EXPIRED,
         },
         data: {
           lastTimerNotifiedAt: null,

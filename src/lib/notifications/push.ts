@@ -91,7 +91,15 @@ export async function sendNotification(
     };
 
     const payloadString = JSON.stringify(payload);
-    await webPush.sendNotification(pushSubscription, payloadString, options);
+    // Without an Urgency header push services treat the message as "normal",
+    // and Android holds those back while the device is in Doze: the reminder
+    // only shows up once the screen is turned on. Timer reminders are
+    // time-sensitive, so ask for immediate delivery unless the caller says
+    // otherwise.
+    await webPush.sendNotification(pushSubscription, payloadString, {
+      urgency: 'high',
+      ...options,
+    });
 
     return {
       success: true,

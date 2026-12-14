@@ -501,6 +501,8 @@ async function createActivity(body: any, { familyId, babyId }: CreateActivityTar
           result = await prisma.pumpLog.create({
             data: { startTime: time, babyId, caretakerId, familyId },
           });
+          // An open session counts from its start, so starting one resets the timer.
+          resetTimer(babyId, 'pump').catch(console.error);
           return ok({ activityType: 'pump', id: result.id, time: result.startTime.toISOString(), details: { action: 'start', isActive: true } });
         }
 
@@ -522,6 +524,7 @@ async function createActivity(body: any, { familyId, babyId }: CreateActivityTar
             data: { endTime: time, duration: dur, leftAmount: endAmounts.left, rightAmount: endAmounts.right, totalAmount: endAmounts.total, unitAbbr: unitAbbr || null, pumpAction: resolvedPumpAction },
           });
           notify(babyId, 'pump', { caretakerId }, { totalAmount: endAmounts.total, unitAbbr }).catch(console.error);
+          resetTimer(babyId, 'pump').catch(console.error);
           return ok({ activityType: 'pump', id: result.id, time: result.startTime.toISOString(), details: { action: 'end', duration: dur, isActive: false } });
         }
 
@@ -535,6 +538,7 @@ async function createActivity(body: any, { familyId, babyId }: CreateActivityTar
           data: { startTime: time, endTime, duration: pumpDuration || null, leftAmount: logAmounts.left, rightAmount: logAmounts.right, totalAmount: logAmounts.total, unitAbbr: unitAbbr || null, pumpAction: resolvedPumpAction, babyId, caretakerId, familyId },
         });
         notify(babyId, 'pump', { caretakerId }, { totalAmount: logAmounts.total, unitAbbr }).catch(console.error);
+        resetTimer(babyId, 'pump').catch(console.error);
         return ok({ activityType: 'pump', id: result.id, time: result.startTime.toISOString(), details: { action: 'log', duration: pumpDuration } });
       }
 
