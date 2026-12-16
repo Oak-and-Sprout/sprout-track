@@ -31,6 +31,8 @@ import ActiveFeedBanner from '@/src/components/ActiveFeedBanner';
 import ActiveActivityBanner from '@/src/components/ActiveActivityBanner';
 import { fetchPhotosEnabled, fetchPhotos } from '@/src/utils/photoClientApi';
 import { formatLocalDateTimeInput } from '@/src/utils/dateTimeInput';
+import { useLiveRefresh } from '@/src/hooks/useLiveRefresh';
+import { TIMELINE_REFRESH_MS } from '@/src/utils/liveRefresh';
 
 function HomeContent(): React.ReactElement {
   const { selectedBaby, setSelectedBaby, sleepingBabies, setSleepingBabies, feedingBabies, setFeedingBabies, accountStatus, isAccountAuth, isCheckingAccountStatus } = useBaby();
@@ -268,28 +270,13 @@ function HomeContent(): React.ReactElement {
   // Sleep status changes are now handled by handleLatestStatusReady callback from TimelineV2
 
   // Poll only for active feed/activity status (timeline polling is handled by TimelineV2)
-  useEffect(() => {
-    if (!selectedBaby?.id) return;
-
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === 'visible') {
-        checkFeedStatus(selectedBaby.id);
-        checkActivityStatus(selectedBaby.id);
-      }
-    };
-
-    const poll = setInterval(() => {
-      checkFeedStatus(selectedBaby.id);
-      checkActivityStatus(selectedBaby.id);
-    }, 30000); // Check every 30 seconds
-
-    window.addEventListener('visibilitychange', handleVisibilityChange);
-
-    return () => {
-      clearInterval(poll);
-      window.removeEventListener('visibilitychange', handleVisibilityChange);
-    };
-  }, [selectedBaby?.id, checkFeedStatus, checkActivityStatus]);
+  const pollBabyId = selectedBaby?.id;
+  const refreshBannerStatus = useCallback(() => {
+    if (!pollBabyId) return;
+    checkFeedStatus(pollBabyId);
+    checkActivityStatus(pollBabyId);
+  }, [pollBabyId, checkFeedStatus, checkActivityStatus]);
+  useLiveRefresh(refreshBannerStatus, TIMELINE_REFRESH_MS, !!pollBabyId);
 
   // Active breastfeed action handlers
   const handleFeedSwitch = async () => {

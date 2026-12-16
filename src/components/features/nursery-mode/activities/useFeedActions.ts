@@ -3,6 +3,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useLocalization } from '@/src/context/localization';
 import { ActiveBreastFeedResponse } from '@/app/api/types';
+import { useLiveRefresh } from '@/src/hooks/useLiveRefresh';
+import { NURSERY_REFRESH_MS } from '@/src/utils/liveRefresh';
 import { formatFeedNote, FeedNoteLabels } from '@/src/utils/nursery/activityDetail';
 import { ActivityHookArgs, ActivityView, ActionButton, formatMMSS, undoDeleteLog } from './types';
 import { cacheDefaultBottleUnit, readCachedDefaultBottleUnit } from '@/src/utils/defaultBottleUnit';
@@ -96,27 +98,30 @@ export function useFeedActions({ babyId, toUTCString, onLog, onUndoable }: Activ
     };
   }, [refreshDefaultUnit]);
 
-  // Check for existing active breastfeed session on mount / baby change
-  useEffect(() => {
-    const checkActiveSession = async () => {
-      try {
-        const authToken = localStorage.getItem('authToken');
-        const res = await fetch(`/api/active-breastfeed?babyId=${babyId}`, {
-          headers: { Authorization: authToken ? `Bearer ${authToken}` : '' },
-        });
-        const data = await res.json();
-        if (data.success && data.data) {
-          setActiveFeed(data.data);
-          setPhase(data.data.isPaused ? 'paused' : 'feeding');
-        } else {
-          setActiveFeed(null);
-          setPhase('idle');
-        }
-      } catch { /* ignore */ }
-    };
-
-    if (babyId) checkActiveSession();
+  // Check for existing active breastfeed session on mount / baby change, then
+  // keep it in sync with sessions started or ended on another device (#297).
+  const checkActiveSession = useCallback(async () => {
+    if (!babyId) return;
+    try {
+      const authToken = localStorage.getItem('authToken');
+      const res = await fetch(`/api/active-breastfeed?babyId=${babyId}`, {
+        headers: { Authorization: authToken ? `Bearer ${authToken}` : '' },
+      });
+      const data = await res.json();
+      if (data.success && data.data) {
+        setActiveFeed(data.data);
+        setPhase(data.data.isPaused ? 'paused' : 'feeding');
+      } else {
+        setActiveFeed(null);
+        setPhase('idle');
+      }
+    } catch { /* ignore */ }
   }, [babyId]);
+
+  useEffect(() => {
+    checkActiveSession();
+  }, [checkActiveSession]);
+  useLiveRefresh(checkActiveSession, NURSERY_REFRESH_MS, !!babyId);
 
   // Timer for active breastfeed — same logic as ActiveFeedBanner
   useEffect(() => {
