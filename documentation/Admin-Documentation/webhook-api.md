@@ -208,6 +208,15 @@ curl -s \
       "supplement": { "time": "...", "minutesAgo": 600, "supplementName": "Vitamin D Drops" },
       "pump": { "startTime": "...", "minutesAgo": 200, "duration": 15, "isActive": false }
     },
+    "nextDoses": [
+      {
+        "medicineId": "...",
+        "medicineName": "Infant Tylenol",
+        "lastDoseTime": "2026-03-12T07:30:00.000Z",
+        "nextDoseAllowedAt": "2026-03-12T11:30:00.000Z",
+        "minutesRemaining": 0
+      }
+    ],
     "activeFeed": {
       "sessionStartTime": "2026-03-12T15:10:00.000Z",
       "minutesAgo": 8,
@@ -238,6 +247,8 @@ curl -s \
 ```
 
 Each `lastActivities` field reflects the most recent record of that type (regardless of date) and is `null` if no record exists.
+
+`nextDoses` lists, for each medicine or supplement with a `doseMinTime` that has been given to this baby, the last dose and when the next dose is allowed. `minutesRemaining` rounds up and is `0` once the next dose is allowed. Medicines without an interval or without a logged dose for this baby are omitted.
 
 `activeFeed` reflects an in-progress breastfeeding timer session (started from the app or via the API) and is `null` when none is active. `leftDuration`/`rightDuration` are accrued seconds including time currently accruing on the active side.
 
@@ -897,7 +908,7 @@ curl -s \
 }
 ```
 
-`doseMinTime` on medicines and supplements is the minimum time between doses as `DD:HH:MM` (e.g. `00:04:00` = 4 hours), or `null` if none is set. Together with the last medicine activity it lets an integration show when the next dose is allowed.
+`doseMinTime` on medicines and supplements is the minimum time between doses as `DD:HH:MM` (e.g. `00:04:00` = 4 hours), or `null` if none is set. The status endpoint's `nextDoses` already computes when the next dose is allowed.
 
 `foods` is the family's food catalog (deleted foods excluded, sorted by name), which is what `POST` type `food` matches `foodName` against and what `foodId` must come from.
 
