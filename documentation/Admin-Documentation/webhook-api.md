@@ -248,7 +248,7 @@ curl -s \
 
 Each `lastActivities` field reflects the most recent record of that type (regardless of date) and is `null` if no record exists.
 
-`nextDoses` lists, for each medicine or supplement with a `doseMinTime` that has been given to this baby, the last dose and when the next dose is allowed. `minutesRemaining` rounds up and is `0` once the next dose is allowed. Medicines without an interval or without a logged dose for this baby are omitted.
+`nextDoses` lists, for each medicine with a `doseMinTime` that has been given to this baby, the last dose and when the next dose is allowed. `minutesRemaining` rounds up and is `0` once the next dose is allowed. Medicines without an interval or without a logged dose for this baby are omitted, and so are supplements (as in the app's Active Doses tab).
 
 `activeFeed` reflects an in-progress breastfeeding timer session (started from the app or via the API) and is `null` when none is active. `leftDuration`/`rightDuration` are accrued seconds including time currently accruing on the active side.
 

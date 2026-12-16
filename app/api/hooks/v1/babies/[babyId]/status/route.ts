@@ -192,9 +192,9 @@ async function handleGet(req: NextRequest, ctx: ApiKeyContext, routeContext: any
     } : null,
   };
 
-  // Next allowed dose per medicine that has an interval and has been given to this baby
+  // Next allowed dose per medicine (not supplements, like the Active Doses tab) that has an interval and has been given to this baby
   const intervalMedicines = await prisma.medicine.findMany({
-    where: { familyId: ctx.familyId, deletedAt: null, doseMinTime: { not: null } },
+    where: { familyId: ctx.familyId, deletedAt: null, isSupplement: false, doseMinTime: { not: null } },
     select: { id: true, name: true, doseMinTime: true },
   });
   const lastDoses = intervalMedicines.length ? await prisma.medicineLog.groupBy({
