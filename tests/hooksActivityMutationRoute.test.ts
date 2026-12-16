@@ -40,6 +40,7 @@ const mocks = vi.hoisted(() => {
       bathLog: delegate(),
       measurement: delegate(),
       medicineLog: delegate(),
+      pottyLog: delegate(),
     },
   };
 });
@@ -79,6 +80,7 @@ function resetDelegates() {
     mocks.prisma.measurement,
     mocks.prisma.medicineLog,
     mocks.prisma.foodLog,
+    mocks.prisma.pottyLog,
   ]) {
     delegate.findFirst.mockReset();
     delegate.update.mockReset();
@@ -120,6 +122,7 @@ describe('hooks activity mutation route', () => {
     ['bath', mocks.prisma.bathLog, { type: 'bath', soapUsed: false }, { id: 'activity-1', babyId: 'baby-1', time: new Date('2026-07-18T10:00:00Z'), bathType: null, soapUsed: false, shampooUsed: true, notes: null }],
     ['measurement', mocks.prisma.measurement, { type: 'measurement', value: 12.5 }, { id: 'activity-1', babyId: 'baby-1', date: new Date('2026-07-18T10:00:00Z'), type: 'WEIGHT', value: 12.5, unit: 'LB', notes: null }],
     ['medicine', mocks.prisma.medicineLog, { type: 'medicine', medicineName: 'Vitamin D' }, { id: 'activity-1', babyId: 'baby-1', time: new Date('2026-07-18T10:00:00Z'), medicine: { name: 'Vitamin D' }, doseAmount: 1, unitAbbr: 'ML', notes: null }],
+    ['potty', mocks.prisma.pottyLog, { type: 'potty', outcome: 'ACCIDENT' }, { id: 'activity-1', babyId: 'baby-1', time: new Date('2026-07-18T10:00:00Z'), outcome: 'ACCIDENT', what: 'WET', notes: null }],
     ['supplement', mocks.prisma.medicineLog, { type: 'supplement', supplementName: 'Vitamin D' }, { id: 'activity-1', babyId: 'baby-1', time: new Date('2026-07-18T10:00:00Z'), medicine: { name: 'Vitamin D' }, doseAmount: 1, unitAbbr: 'ML', notes: null }],
   ])('updates %s activities through API-key auth', async (type, delegate, body, row) => {
     const existing = row as Record<string, unknown>;
@@ -613,6 +616,42 @@ describe('hooks activity mutation route', () => {
 
       expect(response.status).toBe(200);
       expect(payload.data.activityType).toBe('food');
+    });
+  });
+
+  describe('potty (#301)', () => {
+    beforeEach(() => {
+      mocks.prisma.pottyLog.findFirst.mockResolvedValue({ id: 'activity-1', babyId: 'baby-1', time: new Date('2026-07-18T10:00:00Z') });
+      mocks.prisma.pottyLog.update.mockResolvedValue({ id: 'activity-1', babyId: 'baby-1', time: new Date('2026-07-18T10:00:00Z'), outcome: 'ATTEMPT', what: null, notes: null });
+    });
+
+    it('clears what when the outcome changes to ATTEMPT', async () => {
+      const response = await PUT(request('PUT', { type: 'potty', outcome: 'attempt' }) as any, routeContext);
+
+      expect(response.status).toBe(200);
+      expect(mocks.prisma.pottyLog.update).toHaveBeenCalledWith(expect.objectContaining({
+        data: expect.objectContaining({ outcome: 'ATTEMPT', what: null }),
+      }));
+    });
+
+    it('rejects an unknown outcome, listing valid values', async () => {
+      const response = await PUT(request('PUT', { type: 'potty', outcome: 'MAYBE' }) as any, routeContext);
+      const payload = await json(response);
+
+      expect(response.status).toBe(400);
+      expect(payload.error.message).toContain('SUCCESS, ACCIDENT, ATTEMPT');
+      expect(mocks.prisma.pottyLog.update).not.toHaveBeenCalled();
+    });
+
+    it('deletes a potty log', async () => {
+      mocks.prisma.pottyLog.delete.mockResolvedValue({});
+
+      const response = await DELETE(request('DELETE', undefined, '?type=potty') as any, routeContext);
+      const payload = await json(response);
+
+      expect(response.status).toBe(200);
+      expect(payload.data).toMatchObject({ activityType: 'potty', status: 'deleted' });
+      expect(mocks.prisma.pottyLog.delete).toHaveBeenCalledWith({ where: { id: 'activity-1' } });
     });
   });
 });

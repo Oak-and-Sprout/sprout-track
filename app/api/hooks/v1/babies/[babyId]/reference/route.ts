@@ -3,7 +3,7 @@ import prisma from '../../../../../db';
 import { withApiKeyAuth, ApiKeyContext, validateBabyAccess } from '../../../auth';
 import { checkRateLimit } from '../../../rate-limiter';
 import { hookSuccess, hookError } from '../../../response';
-import { BATH_TYPES, DIAPER_COLORS, DIAPER_CONDITIONS, SLEEP_QUALITIES } from '../../../field-values';
+import { BATH_TYPES, DIAPER_COLORS, DIAPER_CONDITIONS, POTTY_OUTCOMES, POTTY_WHATS, SLEEP_QUALITIES } from '../../../field-values';
 import { normalizeDoseMinTime } from '../../../dose-min-time';
 import { DEFAULT_SLEEP_LOCATIONS } from '@/src/constants/sleepLocations';
 import { applyLocationOrder } from '@/src/utils/sleepLocationUtils';
@@ -12,7 +12,7 @@ import { FOOD_ENJOYMENT_VALUES } from '@/src/utils/foodLogUtils';
 const VALID_TYPES = [
   'medicines', 'supplements', 'sleep-locations', 'play-categories', 'feed-types',
   'diaper-conditions', 'diaper-colors', 'sleep-qualities', 'bath-types', 'units',
-  'foods', 'food-enjoyments',
+  'foods', 'food-enjoyments', 'potty-outcomes', 'potty-what',
 ] as const;
 type RefType = typeof VALID_TYPES[number];
 
@@ -173,6 +173,12 @@ async function handleGet(req: NextRequest, ctx: ApiKeyContext, routeContext: any
   }
   if (!typeParam || typeParam === 'food-enjoyments') {
     data.foodEnjoyments = FOOD_ENJOYMENT_VALUES;
+  }
+  if (!typeParam || typeParam === 'potty-outcomes') {
+    data.pottyOutcomes = POTTY_OUTCOMES;
+  }
+  if (!typeParam || typeParam === 'potty-what') {
+    data.pottyWhat = POTTY_WHATS;
   }
 
   return hookSuccess(data, { familyId: ctx.familyId, babyId }, rl.headers);

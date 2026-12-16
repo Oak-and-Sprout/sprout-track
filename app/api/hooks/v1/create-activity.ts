@@ -5,7 +5,7 @@
 import prisma from '../../db';
 import { notifyActivityCreated, resetTimerNotificationState } from '@/src/lib/notifications/activityHook';
 import { startBreastfeedSession, updateBreastfeedSession, endBreastfeedSession } from '../../utils/activeBreastFeed';
-import { BATH_TYPES, BOTTLE_TYPES, DIAPER_COLORS, DIAPER_CONDITIONS, FEED_SIDES, PUMP_ACTIONS, SLEEP_QUALITIES, normalizeEnumValue } from './field-values';
+import { BATH_TYPES, BOTTLE_TYPES, DIAPER_COLORS, DIAPER_CONDITIONS, FEED_SIDES, POTTY_OUTCOMES, POTTY_WHATS, PUMP_ACTIONS, SLEEP_QUALITIES, normalizeEnumValue } from './field-values';
 import { FOOD_FIELDS, formatFoodDetails, getDefaultSolidsUnit, loadFoodCatalog, parseEnjoyment, parseFoodAmount, parseFoodItemInputs, planFoodUnit, resolveFoodItems, resolveItemUnits } from './food';
 import { buildFoodLogFoodFields, deriveMealAmountFromItems } from '@/src/utils/foodLogUtils';
 import { findExistingFoodLog } from '@/scripts/convert-solids-feeds-runner';
@@ -51,6 +51,7 @@ const TYPE_FIELDS: Record<ActivityType, readonly string[]> = {
   medicine: ['type', 'time', 'caretakerName', 'medicineName', 'amount', 'unitAbbr', 'notes'],
   supplement: ['type', 'time', 'caretakerName', 'supplementName', 'medicineName', 'amount', 'unitAbbr', 'notes'],
   food: ['type', 'time', 'caretakerName', ...FOOD_FIELDS],
+  potty: ['type', 'time', 'caretakerName', 'outcome', 'what', 'notes'],
 };
 
 function rejectUnknownFields(type: ActivityType, body: Record<string, unknown>): string | null {
@@ -413,6 +414,23 @@ async function createActivity(body: any, { familyId, babyId }: CreateActivityTar
         notify(babyId, 'diaper', { caretakerId }, { type: diaperType }).catch(console.error);
         resetTimer(babyId, 'diaper').catch(console.error);
         return ok({ activityType: 'diaper', id: result.id, time: result.time.toISOString(), details: { type: diaperType, condition: conditionResult.value, color: colorResult.value, blowout: result.blowout, creamApplied: result.creamApplied, notes: result.notes } });
+      }
+
+      case 'potty': {
+        const { outcome, what, notes } = body;
+        const outcomeResult = normalizeRequiredEnumIfPresent(outcome, 'outcome', POTTY_OUTCOMES);
+        if (outcomeResult.error || !outcomeResult.value) return fail('INVALID_OUTCOME', outcomeResult.error ?? `outcome is required: ${POTTY_OUTCOMES.join(', ')}`, 400);
+        const whatResult = normalizeRequiredEnumIfPresent(what, 'what', POTTY_WHATS);
+        if (whatResult.error) return fail('INVALID_FIELD', whatResult.error, 400);
+        const pottyNotesCheck = requireStringIfPresent(notes, 'notes');
+        if (pottyNotesCheck.error) return fail('INVALID_NOTES', pottyNotesCheck.error, 400);
+        // A try with nothing never records what came out (same rule as /api/potty-log)
+        const pottyWhat = outcomeResult.value === 'ATTEMPT' ? null : whatResult.value;
+
+        result = await prisma.pottyLog.create({
+          data: { time, outcome: outcomeResult.value as typeof POTTY_OUTCOMES[number], what: pottyWhat as typeof POTTY_WHATS[number] | null, notes: notes || null, babyId, caretakerId, familyId },
+        });
+        return ok({ activityType: 'potty', id: result.id, time: result.time.toISOString(), details: { outcome: result.outcome, what: result.what, notes: result.notes } });
       }
 
       case 'sleep': {

@@ -49,6 +49,7 @@ const mocks = vi.hoisted(() => {
       bathLog: delegate(),
       measurement: delegate(),
       medicineLog: delegate(),
+      pottyLog: delegate(),
     },
   };
 });
@@ -102,6 +103,7 @@ function resetDelegates() {
     mocks.prisma.measurement,
     mocks.prisma.medicineLog,
     mocks.prisma.foodLog,
+    mocks.prisma.pottyLog,
   ]) {
     delegate.findFirst.mockReset();
     delegate.findMany.mockReset();
@@ -1235,6 +1237,63 @@ describe('hooks activities POST route', () => {
 
       expect(response.status).toBe(400);
       expect(payload.error.message).toContain('supplement, food');
+    });
+  });
+
+  describe('potty (#301)', () => {
+    it('creates a potty log, normalizing outcome and what to canonical casing', async () => {
+      mocks.prisma.pottyLog.create.mockResolvedValue({ id: 'potty-1', time: new Date('2026-07-20T10:00:00Z'), outcome: 'SUCCESS', what: 'WET', notes: null });
+
+      const response = await POST(postRequest({ type: 'potty', outcome: 'success', what: 'wet' }) as any, routeContext);
+      const payload = await json(response);
+
+      expect(response.status).toBe(200);
+      expect(payload.data).toMatchObject({ activityType: 'potty', id: 'potty-1', details: { outcome: 'SUCCESS', what: 'WET' } });
+      expect(mocks.prisma.pottyLog.create).toHaveBeenCalledWith(expect.objectContaining({
+        data: expect.objectContaining({ outcome: 'SUCCESS', what: 'WET', babyId: 'baby-1', familyId: 'family-1' }),
+      }));
+    });
+
+    it('rejects a missing outcome', async () => {
+      const response = await POST(postRequest({ type: 'potty', what: 'WET' }) as any, routeContext);
+      const payload = await json(response);
+
+      expect(response.status).toBe(400);
+      expect(payload.error.code).toBe('INVALID_OUTCOME');
+      expect(mocks.prisma.pottyLog.create).not.toHaveBeenCalled();
+    });
+
+    it('rejects an unknown what, listing valid values', async () => {
+      const response = await POST(postRequest({ type: 'potty', outcome: 'ACCIDENT', what: 'DRY' }) as any, routeContext);
+      const payload = await json(response);
+
+      expect(response.status).toBe(400);
+      expect(payload.error.message).toContain('WET, DIRTY, BOTH');
+      expect(mocks.prisma.pottyLog.create).not.toHaveBeenCalled();
+    });
+
+    it('never records what came out for a try with nothing (ATTEMPT)', async () => {
+      mocks.prisma.pottyLog.create.mockResolvedValue({ id: 'potty-2', time: new Date('2026-07-20T10:00:00Z'), outcome: 'ATTEMPT', what: null, notes: null });
+
+      await POST(postRequest({ type: 'potty', outcome: 'ATTEMPT', what: 'WET' }) as any, routeContext);
+
+      expect(mocks.prisma.pottyLog.create).toHaveBeenCalledWith(expect.objectContaining({
+        data: expect.objectContaining({ outcome: 'ATTEMPT', what: null }),
+      }));
+    });
+
+    it('lists potty logs in GET /activities', async () => {
+      mocks.prisma.pottyLog.findMany.mockResolvedValue([{
+        id: 'potty-3', time: new Date('2026-07-20T10:00:00Z'), outcome: 'ACCIDENT', what: 'BOTH', notes: 'in the car', caretaker: { name: 'Jan' },
+      }]);
+
+      const response = await GET(getRequest('?type=potty') as any, routeContext);
+      const payload = await json(response);
+
+      expect(response.status).toBe(200);
+      expect(payload.data.activities[0]).toMatchObject({
+        activityType: 'potty', id: 'potty-3', details: { outcome: 'ACCIDENT', what: 'BOTH', notes: 'in the car' }, caretakerName: 'Jan',
+      });
     });
   });
 });

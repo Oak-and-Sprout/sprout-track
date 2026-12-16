@@ -4,11 +4,11 @@ import prisma from '../../../../../../db';
 import { withApiKeyAuth, ApiKeyContext, validateBabyAccess } from '../../../../auth';
 import { checkRateLimit } from '../../../../rate-limiter';
 import { hookSuccess, hookError } from '../../../../response';
-import { BATH_TYPES, BOTTLE_TYPES, DIAPER_COLORS, DIAPER_CONDITIONS, FEED_SIDES, PUMP_ACTIONS, SLEEP_QUALITIES, normalizeEnumValue } from '../../../../field-values';
+import { BATH_TYPES, BOTTLE_TYPES, DIAPER_COLORS, DIAPER_CONDITIONS, FEED_SIDES, POTTY_OUTCOMES, POTTY_WHATS, PUMP_ACTIONS, SLEEP_QUALITIES, normalizeEnumValue } from '../../../../field-values';
 import { FOOD_FIELDS, formatFoodDetails, getDefaultSolidsUnit, loadFoodCatalog, parseEnjoyment, parseFoodAmount, parseFoodItemInputs, planFoodUnit, resolveFoodItems, resolveItemUnits } from '../../../../food';
 import { buildFoodLogFoodFields, deriveMealAmountFromItems } from '@/src/utils/foodLogUtils';
 
-const VALID_TYPES = ['sleep', 'feed', 'diaper', 'note', 'pump', 'play', 'bath', 'measurement', 'medicine', 'supplement', 'food'] as const;
+const VALID_TYPES = ['sleep', 'feed', 'diaper', 'note', 'pump', 'play', 'bath', 'measurement', 'medicine', 'supplement', 'food', 'potty'] as const;
 type ActivityType = typeof VALID_TYPES[number];
 
 type RouteContext = {
@@ -48,6 +48,7 @@ const TYPE_ALIASES: Record<string, ActivityType> = {
   medicine: 'medicine',
   supplement: 'supplement',
   food: 'food',
+  potty: 'potty',
 };
 
 const TYPE_FIELDS: Record<ActivityType, readonly string[]> = {
@@ -62,6 +63,7 @@ const TYPE_FIELDS: Record<ActivityType, readonly string[]> = {
   medicine: ['type', 'medicineName', 'time', 'amount', 'doseAmount', 'unitAbbr', 'notes'],
   supplement: ['type', 'supplementName', 'medicineName', 'time', 'amount', 'doseAmount', 'unitAbbr', 'notes'],
   food: ['type', 'time', ...FOOD_FIELDS],
+  potty: ['type', 'time', 'outcome', 'what', 'notes'],
 };
 
 function isJsonObject(value: unknown): value is JsonObject {
@@ -273,6 +275,23 @@ function buildDiaperData(body: JsonObject): { data?: Prisma.DiaperLogUpdateInput
   return empty ? { error: empty } : { data: data as Prisma.DiaperLogUpdateInput };
 }
 
+function buildPottyData(body: JsonObject): { data?: Prisma.PottyLogUpdateInput; error?: string } {
+  const data: JsonObject = {};
+  const timeError = assignDate(data, body, 'time', 'time');
+  if (timeError) return { error: timeError };
+  const outcomeError = assignEnum(data, body, 'outcome', POTTY_OUTCOMES);
+  if (outcomeError) return { error: outcomeError };
+  if (data.outcome === null) return { error: `outcome must be one of: ${POTTY_OUTCOMES.join(', ')}` };
+  const whatError = assignEnum(data, body, 'what', POTTY_WHATS);
+  if (whatError) return { error: whatError };
+  // A try with nothing never records what came out (same rule as /api/potty-log)
+  if (data.outcome === 'ATTEMPT') data.what = null;
+  const notesError = assignString(data, body, 'notes');
+  if (notesError) return { error: notesError };
+  const empty = ensureNonEmptyUpdate(data);
+  return empty ? { error: empty } : { data: data as Prisma.PottyLogUpdateInput };
+}
+
 function buildSleepData(body: JsonObject, existingStartTime: Date): { data?: Prisma.SleepLogUpdateInput; error?: string } {
   const data: JsonObject = {};
   const sleepType = requireEnum(body.sleepType, 'sleepType', ['NAP', 'NIGHT_SLEEP'] as const);
@@ -479,6 +498,10 @@ async function findExistingActivity(type: ActivityType, activityId: string, baby
       const row = await prisma.diaperLog.findFirst({ where: { id: activityId, babyId, familyId, deletedAt: null }, select: { id: true, babyId: true, time: true } });
       return row ? { type, id: row.id, babyId: row.babyId, time: row.time } : null;
     }
+    case 'potty': {
+      const row = await prisma.pottyLog.findFirst({ where: { id: activityId, babyId, familyId, deletedAt: null }, select: { id: true, babyId: true, time: true } });
+      return row ? { type, id: row.id, babyId: row.babyId, time: row.time } : null;
+    }
     case 'sleep': {
       const row = await prisma.sleepLog.findFirst({ where: { id: activityId, babyId, familyId, deletedAt: null }, select: { id: true, babyId: true, startTime: true } });
       return row ? { type, id: row.id, babyId: row.babyId, time: row.startTime } : null;
@@ -543,6 +566,12 @@ async function updateActivity(type: ActivityType, activityId: string, babyId: st
       const row = await prisma.diaperLog.update({ where: { id: activityId }, data: built.data! });
       return { result: summary(type, row.id, row.babyId, 'updated', row.time, { type: row.type, condition: row.condition, color: row.color, blowout: row.blowout, creamApplied: row.creamApplied, notes: row.notes }) };
     }
+    case 'potty': {
+      const built = buildPottyData(body);
+      if (built.error) return { error: built.error, status: 400 };
+      const row = await prisma.pottyLog.update({ where: { id: activityId }, data: built.data! });
+      return { result: summary(type, row.id, row.babyId, 'updated', row.time, { outcome: row.outcome, what: row.what, notes: row.notes }) };
+    }
     case 'sleep': {
       const built = buildSleepData(body, existing.time!);
       if (built.error) return { error: built.error, status: 400 };
@@ -606,6 +635,9 @@ async function deleteActivity(existing: FoundActivity): Promise<void> {
       return;
     case 'diaper':
       await prisma.diaperLog.delete({ where: { id: existing.id } });
+      return;
+    case 'potty':
+      await prisma.pottyLog.delete({ where: { id: existing.id } });
       return;
     case 'sleep':
       await prisma.sleepLog.delete({ where: { id: existing.id } });

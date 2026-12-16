@@ -121,6 +121,16 @@ describe('hooks reference route', () => {
       ]);
     });
 
+    it('returns the potty outcomes and contents', async () => {
+      const response = await GET(getRequest('?type=potty-outcomes') as any, routeContext);
+      const payload = await json(response);
+
+      expect(response.status).toBe(200);
+      expect(payload.data.pottyOutcomes).toEqual(['SUCCESS', 'ACCIDENT', 'ATTEMPT']);
+      const whatResponse = await GET(getRequest('?type=potty-what') as any, routeContext);
+      expect((await json(whatResponse)).data.pottyWhat).toEqual(['WET', 'DIRTY', 'BOTH']);
+    });
+
     it('includes all new types in an unfiltered request', async () => {
       const response = await GET(getRequest() as any, routeContext);
       const payload = await json(response);
