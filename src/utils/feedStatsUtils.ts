@@ -8,7 +8,7 @@
 
 import { convertVolume } from './unit-conversion';
 import { groupBreastFeedSessions, BreastFeedLike } from './feedSessionUtils';
-import { foodLogAmountsByUnit } from './foodLogUtils';
+import { foodLogAmountsByUnit, isFoodLogActivity, resolveFoodItemDetails, sumAmountsByUnit } from './foodLogUtils';
 
 /** Minimal shape of a feed activity needed for daily-stats aggregation. */
 export interface FeedActivityLike {
@@ -108,4 +108,66 @@ export function aggregateFeedStats(
   }
 
   return { milkFeedCount, bottleFeedTotal, leftBreastMinutes, rightBreastMinutes, solidsCount, solidsAmounts };
+}
+
+/**
+ * One solids feed as the reports read it (issue #295): a food log — one per
+ * meal — or an unconverted legacy SOLIDS feed. Soft-deleted rows are not one.
+ */
+export interface SolidsEntry {
+  time: Date;
+  /** Totals keyed by lowercase unit abbreviation (e.g. { g: 45 }). */
+  amounts: Record<string, number>;
+  /** Each food with its own amount (null when none, or a shared meal amount). */
+  foods: { name: string; amount: number | null; unitAbbr: string | null }[];
+}
+
+/** The solids feed an activity represents, or null. */
+export function toSolidsEntry(activity: unknown): SolidsEntry | null {
+  if (!activity || typeof activity !== 'object') return null;
+  const a = activity as any;
+  if (a.deletedAt != null) return null;
+  if (a.type === 'SOLIDS') {
+    return {
+      time: new Date(a.time),
+      amounts: sumAmountsByUnit([a]),
+      foods: [{ name: a.food || 'Uncategorized', amount: a.amount ?? null, unitAbbr: a.unitAbbr ?? null }],
+    };
+  }
+  if (!isFoodLogActivity(activity)) return null;
+  // Names: the timeline's foodItems (multi-food meals), else the joined food
+  const names = new Map<string, string>((a.foodItems ?? []).map((i: any) => [i.foodId, i.name]));
+  if (a.food?.id && !names.get(a.food.id)) names.set(a.food.id, a.food.name);
+  return {
+    time: new Date(a.time),
+    amounts: foodLogAmountsByUnit(a),
+    foods: resolveFoodItemDetails(a).map(i => ({
+      name: names.get(i.foodId) || 'Uncategorized',
+      amount: i.amount ?? null,
+      unitAbbr: i.unitAbbr ?? null,
+    })),
+  };
+}
+
+/** Solids count, per-unit totals and per-food averages over activities. */
+export function aggregateSolids(activities: unknown[]) {
+  let count = 0;
+  const amounts: Record<string, number> = {};
+  const byFood: Record<string, { count: number; totalAmount: number; unit: string }> = {};
+  for (const raw of activities) {
+    const entry = toSolidsEntry(raw);
+    if (!entry) continue;
+    count++;
+    for (const [unit, total] of Object.entries(entry.amounts)) amounts[unit] = (amounts[unit] || 0) + total;
+    for (const food of entry.foods) {
+      if (!food.amount) continue;
+      const f = (byFood[food.name] ??= { count: 0, totalAmount: 0, unit: food.unitAbbr || 'g' });
+      f.count++;
+      f.totalAmount += food.amount;
+    }
+  }
+  const avgByFood = Object.entries(byFood)
+    .map(([food, d]) => ({ food, avgAmount: d.totalAmount / d.count, unit: d.unit, count: d.count }))
+    .sort((a, b) => b.count - a.count);
+  return { count, amounts, avgByFood };
 }

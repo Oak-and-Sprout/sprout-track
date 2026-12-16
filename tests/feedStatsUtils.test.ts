@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { aggregateFeedStats } from '@/src/utils/feedStatsUtils';
+import { aggregateFeedStats, aggregateSolids } from '@/src/utils/feedStatsUtils';
 
 // Issue #207: the daily stats bar splits bottle/breast ("milk") feeds from
 // solid feeds so each renders its own tile with its own count. Solids come
@@ -135,5 +135,61 @@ describe('aggregateFeedStats', () => {
       solidsCount: 0,
       solidsAmounts: {},
     });
+  });
+});
+
+// Issue #295: Reports > Nutrition statistics and the monthly report counted only
+// legacy SOLIDS feeds, which no longer exist once converted into food logs, so
+// the Solids counter stayed 0. aggregateSolids counts both.
+describe('aggregateSolids', () => {
+  it('counts a food log as one solids feed, with per-food averages by catalog name', () => {
+    const activities = [
+      { foodId: 'banana', foods: null, time: '2026-07-10T09:00:00Z', amount: 40, unitAbbr: 'G', food: { id: 'banana', name: 'Banana' } },
+      { foodId: 'banana', foods: null, time: '2026-07-11T09:00:00Z', amount: 20, unitAbbr: 'G', food: { id: 'banana', name: 'Banana' } },
+    ];
+    const solids = aggregateSolids(activities);
+    expect(solids.count).toBe(2);
+    expect(solids.amounts).toEqual({ g: 60 });
+    expect(solids.avgByFood).toEqual([{ food: 'Banana', avgAmount: 30, unit: 'G', count: 2 }]);
+  });
+
+  it('counts a multi-food meal once and averages each food by its own amount', () => {
+    const meal = {
+      foodId: null,
+      foods: JSON.stringify([
+        { foodId: 'carrot', amount: 15, unitAbbr: 'G' },
+        { foodId: 'pea', amount: 2, unitAbbr: 'TBSP' },
+      ]),
+      time: '2026-07-10T12:00:00Z',
+      amount: null,
+      unitAbbr: null,
+      foodItems: [
+        { foodId: 'carrot', name: 'Carrot', amount: 15, unitAbbr: 'G' },
+        { foodId: 'pea', name: 'Pea', amount: 2, unitAbbr: 'TBSP' },
+      ],
+    };
+    const solids = aggregateSolids([meal]);
+    expect(solids.count).toBe(1);
+    expect(solids.amounts).toEqual({ g: 15, tbsp: 2 });
+    expect(solids.avgByFood.map(f => f.food).sort()).toEqual(['Carrot', 'Pea']);
+  });
+
+  it('still counts unconverted legacy SOLIDS feeds and ignores milk feeds and deleted logs', () => {
+    const activities = [
+      { type: 'SOLIDS', time: '2026-07-10T09:00:00Z', amount: 10, unitAbbr: 'G', food: 'Apple' },
+      { type: 'BOTTLE', time: '2026-07-10T10:00:00Z', amount: 4, unitAbbr: 'OZ' },
+      { type: 'BREAST', time: '2026-07-10T11:00:00Z', side: 'LEFT', feedDuration: 300 },
+      { foodId: 'pear', time: '2026-07-10T12:00:00Z', deletedAt: '2026-07-10T13:00:00Z' },
+    ];
+    const solids = aggregateSolids(activities);
+    expect(solids.count).toBe(1);
+    expect(solids.avgByFood).toEqual([{ food: 'Apple', avgAmount: 10, unit: 'G', count: 1 }]);
+  });
+
+  it('counts logs without an amount but leaves them out of the averages', () => {
+    const solids = aggregateSolids([{ foodId: 'apple', time: '2026-07-10T09:00:00Z' }]);
+    expect(solids.count).toBe(1);
+    expect(solids.amounts).toEqual({});
+    expect(solids.avgByFood).toEqual([]);
   });
 });
