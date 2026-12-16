@@ -14,6 +14,7 @@ import {
   type GrowthReferenceSegment,
 } from '@/src/utils/growthReferences';
 import { groupBreastFeedSessions, SESSION_TOLERANCE_MS } from '../../../../../../src/utils/feedSessionUtils';
+import { aggregateSolids } from '../../../../../../src/utils/feedStatsUtils';
 import {
   buildNewFoodsForRange,
   computeFoodProgress,
@@ -516,7 +517,11 @@ async function handleGet(req: NextRequest, authContext: AuthResult): Promise<Nex
   // ─── Feeding ───
   // feedLogs includes a pre-month buffer for session grouping; scope other metrics to the month
   const bottleFeeds = feedLogs.filter(f => f.type === 'BOTTLE' && f.time >= start);
-  const solidsFeeds = feedLogs.filter(f => f.type === 'SOLIDS' && f.time >= start);
+  // Solids are food logs (legacy SOLIDS feeds are converted at startup, #295)
+  const solidsCount = aggregateSolids([
+    ...feedLogs.filter(f => f.time >= start),
+    ...allFoodLogs.filter(l => l.time >= start && l.time <= end),
+  ]).count;
   const breastFeeds = feedLogs.filter(f => f.type === 'BREAST' && f.time >= start);
 
   const avgBottlesPerDay = effectiveDays > 0 ? Math.round((bottleFeeds.length / effectiveDays) * 10) / 10 : 0;
@@ -552,7 +557,7 @@ async function handleGet(req: NextRequest, authContext: AuthResult): Promise<Nex
     ? { value: Math.round((avgDailyIntake - prevAvgDailyIntake) * 10) / 10, direction: getTrend(avgDailyIntake, prevAvgDailyIntake) }
     : null;
 
-  const avgSolidsPerDay = effectiveDays > 0 ? Math.round((solidsFeeds.length / effectiveDays) * 10) / 10 : 0;
+  const avgSolidsPerDay = effectiveDays > 0 ? Math.round((solidsCount / effectiveDays) * 10) / 10 : 0;
 
   // Breastfeeding stats (only when breast feeds exist)
   const leftBreastFeeds = breastFeeds.filter(f => f.side === 'LEFT');
@@ -574,7 +579,6 @@ async function handleGet(req: NextRequest, authContext: AuthResult): Promise<Nex
   // Feeding breakdown (by feed type: BOTTLE, BREAST, SOLIDS)
   const bottleCount = bottleFeeds.length;
   const breastCount = totalBreastSessions;
-  const solidsCount = solidsFeeds.length;
   const breakdownTotal = bottleCount + breastCount + solidsCount || 1;
 
   // ─── Sleep ───

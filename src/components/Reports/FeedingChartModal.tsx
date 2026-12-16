@@ -22,6 +22,7 @@ import { ChartDataTable } from '@/src/components/ui/chart-data-table';
 import { ActivityType, DateRange } from './reports.types';
 import { useLocalization } from '@/src/context/localization';
 import { groupBreastFeedSessions } from '@/src/utils/feedSessionUtils';
+import { toSolidsEntry } from '@/src/utils/feedStatsUtils';
 import { useTimezone } from '@/app/context/timezone';
 import { formatDateShort, formatDateDisplay } from '@/src/utils/dateFormat';
 
@@ -227,28 +228,26 @@ const FeedingChartModal: React.FC<FeedingChartModalProps> = ({
     const foodTypesSet = new Set<string>();
 
     activities.forEach((activity) => {
-      if ('type' in activity && 'time' in activity) {
-        const activityType = (activity as any).type;
-        if (activityType !== 'SOLIDS') return;
+      // Food logs and any unconverted legacy SOLIDS feeds (#295)
+      const entry = toSolidsEntry(activity);
+      if (!entry) return;
 
-        const feedActivity = activity as any;
-        const feedTime = new Date(feedActivity.time);
-        const dayKey = feedTime.toLocaleDateString('en-CA').split('T')[0];
+      const feedTime = entry.time;
+      const dayKey = feedTime.toLocaleDateString('en-CA').split('T')[0];
 
-        if (feedTime >= startDate && feedTime <= endDate) {
-          countsByDay[dayKey] = (countsByDay[dayKey] || 0) + 1;
+      if (feedTime >= startDate && feedTime <= endDate) {
+        countsByDay[dayKey] = (countsByDay[dayKey] || 0) + 1;
 
-          if (feedActivity.amount && feedActivity.food) {
-            const food = feedActivity.food;
-            foodTypesSet.add(food);
+        entry.foods.forEach(({ name: food, amount }) => {
+          if (!amount) return;
+          foodTypesSet.add(food);
 
-            if (!amountsByDayAndFood[dayKey]) {
-              amountsByDayAndFood[dayKey] = {};
-            }
-            amountsByDayAndFood[dayKey][food] =
-              (amountsByDayAndFood[dayKey][food] || 0) + feedActivity.amount;
+          if (!amountsByDayAndFood[dayKey]) {
+            amountsByDayAndFood[dayKey] = {};
           }
-        }
+          amountsByDayAndFood[dayKey][food] =
+            (amountsByDayAndFood[dayKey][food] || 0) + amount;
+        });
       }
     });
 
