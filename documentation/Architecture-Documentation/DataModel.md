@@ -104,6 +104,7 @@ All activity tracking models share a common structure. This consistency is criti
 | `SleepLog` | start/end/duration | `type` (NAP, NIGHT_SLEEP), `quality`, `location` |
 | `FeedLog` | time + optional start/end | `type` (BREAST, BOTTLE, SOLIDS — legacy SOLIDS rows are converted to `FoodLog`, see below), `amount`, `unitAbbr`, `side`, `food`, `bottleType` (mixed feeds store `"Formula/Breast"`), `breastMilkAmount`, `sessionId` (groups breast feeds into one nursing session), `pauseDuration` (total session pause in seconds, same value on both rows of a session; null on older records) |
 | `DiaperLog` | time | `type` (WET, DIRTY, BOTH, DRY), `condition`, `color`, `blowout`, `creamApplied` |
+| `PottyLog` | time | `outcome` (SUCCESS, ACCIDENT, ATTEMPT), `what` (WET, DIRTY, BOTH; null for ATTEMPT), `notes`. Potty training and elimination communication (#301, migration `20261211000000_add_potty_log`) |
 | `BathLog` | time | `bathType` ("Full Bath", "Sponge Bath", "Wipe Down", or custom), `soapUsed`, `shampooUsed` |
 | `PlayLog` | start/end/duration | `type` (TUMMY_TIME, INDOOR_PLAY, OUTDOOR_PLAY, WALK, CUSTOM) |
 | `PumpLog` | start/end/duration | `leftAmount`, `rightAmount`, `totalAmount`, `unitAbbr`, `pumpAction` |

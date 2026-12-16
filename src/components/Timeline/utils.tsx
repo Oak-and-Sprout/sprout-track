@@ -40,6 +40,7 @@ import { formatPauseDuration } from '@/src/utils/pauseDisplay';
 import { isDirtyDiaper } from '@/src/utils/diaperStats';
 import { localizeSleepLocation } from '@/src/utils/sleepLocationUtils';
 import { formatSleepTimeSpan } from '@/src/utils/sleepTimeSpan';
+import { isPottyActivity, pottyOutcomeLabel, pottyWhatLabel } from '@/src/utils/pottyLog';
 
 export { lbToLbOz, formatWeightDisplay };
 
@@ -101,6 +102,9 @@ export const getActivityIcon = (activity: ActivityType) => {
     if ('condition' in activity) {
       return pngIcon('/diaper-128.png'); // Diaper activity
     }
+  }
+  if (isPottyActivity(activity)) {
+    return pngIcon('/potty-128.png'); // Potty activity (#301)
   }
   if ('content' in activity) {
     return pngIcon('/note-128.png'); // Note activity
@@ -501,6 +505,18 @@ export const getActivityDetails = (activity: ActivityType, settings: Settings | 
         details: [...details, ...caretakerDetail],
       };
     }
+  }
+  if (isPottyActivity(activity)) {
+    const details = [
+      { label: t('Time'), value: formatTime(activity.time, settings, true, t) },
+      { label: t('Outcome'), value: pottyOutcomeLabel(activity.outcome, t) },
+    ];
+    if (activity.what) details.push({ label: t('Type'), value: pottyWhatLabel(activity.what, t) });
+    if (activity.notes) details.push({ label: t('Notes'), value: activity.notes });
+    return {
+      title: t('Potty Record'),
+      details: [...details, ...caretakerDetail],
+    };
   }
   if ('content' in activity) {
     const noteDetails = [
@@ -975,6 +991,13 @@ export const getActivityDescription = (activity: ActivityType, settings: Setting
       };
     }
   }
+  if (isPottyActivity(activity)) {
+    const time = formatTime(activity.time, settings, true, t);
+    return {
+      type: `${t('Potty')}: ${pottyOutcomeLabel(activity.outcome, t)}`,
+      details: [time, pottyWhatLabel(activity.what, t), activity.notes].filter(Boolean).join(' • ')
+    };
+  }
   if ('content' in activity) {
     const time = formatTime(activity.time, settings, true, t);
     const content = activity.content.length > 50 ? activity.content.slice(0, 50) + '...' : activity.content;
@@ -1158,6 +1181,7 @@ export const getActivityEndpoint = (activity: ActivityType): string => {
   if ('amount' in activity) return 'feed-log';
   if ('condition' in activity) return 'diaper-log';
   if ('doseAmount' in activity && 'medicineId' in activity) return 'medicine-log';
+  if (isPottyActivity(activity)) return 'potty-log';
   if ('content' in activity) return 'note';
   if ('soapUsed' in activity) return 'bath-log';
   if ('vaccineName' in activity) return 'vaccine-log';
@@ -1221,6 +1245,12 @@ export const getActivityStyle = (activity: ActivityType): ActivityStyle => {
         textColor: 'text-white',
       };
     }
+  }
+  if (isPottyActivity(activity)) {
+    return {
+      bg: 'bg-gradient-to-r from-cyan-600 to-cyan-700',
+      textColor: 'text-white',
+    };
   }
   if ('content' in activity) {
     return {

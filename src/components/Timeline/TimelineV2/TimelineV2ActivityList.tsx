@@ -14,6 +14,7 @@ import { getVisibleThumbnails } from '@/src/utils/photoUtils';
 import { TimelinePhotoInfo } from '@/app/api/types';
 import { getBadgeColorOption, getBadgeTextColor } from '@/src/constants/caretakerBadge';
 import { localizeSleepLocation } from '@/src/utils/sleepLocationUtils';
+import { isPottyActivity, pottyWhatLabel } from '@/src/utils/pottyLog';
 
 import '../timeline-activity-list.css';
 
@@ -250,6 +251,7 @@ const TimelineV2ActivityList = ({
                             if (bgClass.includes('bg-gradient-to-br from-gray-400')) return '#9ca3af'; // gray-400 - matches old timeline
                             if (bgClass.includes('bg-sky-200')) return '#7dd3fc'; // sky-300 - matches old timeline
                             if (bgClass.includes('bg-gradient-to-r from-teal-600')) return '#0d9488'; // teal-600 - matches old timeline
+                            if (bgClass.includes('bg-gradient-to-r from-cyan-600')) return '#0891b2'; // cyan-600 - potty (#301)
                             if (bgClass.includes('bg-[#FFFF99]')) return '#fef08a'; // yellow-200 - matches old timeline
                             if (bgClass.includes('bg-gradient-to-r from-orange-400')) return '#fb923c'; // orange-400 - matches old timeline
                             if (bgClass.includes('bg-gradient-to-r from-purple-200')) return '#c084fc'; // purple-400 - matches old timeline
@@ -276,6 +278,7 @@ const TimelineV2ActivityList = ({
                           else if ('duration' in activity && 'type' in activity) activityTypeClass = 'sleep';
                           else if ('amount' in activity) activityTypeClass = 'feed';
                           else if ('condition' in activity) activityTypeClass = 'diaper';
+                          else if ('outcome' in activity) activityTypeClass = 'potty';
                           else if ('content' in activity) activityTypeClass = 'note';
                           else if ('soapUsed' in activity) activityTypeClass = 'bath';
                           else if ('vaccineName' in activity) activityTypeClass = 'vaccine';
@@ -450,6 +453,10 @@ const TimelineV2ActivityList = ({
                                       }
                                     }
                                     
+                                    if (isPottyActivity(activity)) {
+                                      return [pottyWhatLabel(activity.what, t), activity.notes ? translateNotes(activity.notes) : ''].filter(Boolean).join(' • ') || t('Potty');
+                                    }
+
                                     if ('condition' in activity) {
                                       const details = [];
                                       if (activity.condition) {

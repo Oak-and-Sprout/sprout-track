@@ -76,6 +76,7 @@ const FullLogActivityDetails: React.FC<FullLogActivityDetailsProps> = ({
       else if ('duration' in activity) onEdit(activity, 'sleep');
       else if ('amount' in activity) onEdit(activity, 'feed');
       else if ('condition' in activity) onEdit(activity, 'diaper');
+      else if ('outcome' in activity) onEdit(activity, 'potty');
       else if ('content' in activity) onEdit(activity, 'note');
       else if ('soapUsed' in activity) onEdit(activity, 'bath');
       else if ('vaccineName' in activity) onEdit(activity, 'vaccine');

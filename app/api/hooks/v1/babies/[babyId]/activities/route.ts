@@ -71,6 +71,23 @@ async function handleGet(req: NextRequest, ctx: ApiKeyContext, routeContext: any
     );
   }
 
+  if (types.includes('potty')) {
+    queries.push(
+      prisma.pottyLog.findMany({
+        ...page('potty', 'time', { babyId, deletedAt: null }),
+        include: { caretaker: { select: { name: true } } },
+      }).then((rows) => {
+        rows.forEach((r) => activities.push({
+          activityType: 'potty',
+          id: r.id,
+          time: r.time.toISOString(),
+          details: { outcome: r.outcome, what: r.what, notes: r.notes },
+          caretakerName: r.caretaker?.name || null,
+        }));
+      })
+    );
+  }
+
   if (types.includes('sleep')) {
     queries.push(
       prisma.sleepLog.findMany({

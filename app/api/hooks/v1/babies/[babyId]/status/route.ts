@@ -71,7 +71,7 @@ async function handleGet(req: NextRequest, ctx: ApiKeyContext, routeContext: any
   const today = startOfTodayInTimezone(timezone);
 
   // Fetch last activities in parallel
-  const [lastFeed, lastDiaper, lastSleep, lastBath, lastMedicine, lastSupplement, lastPump, activeBreastFeed] = await Promise.all([
+  const [lastFeed, lastDiaper, lastSleep, lastBath, lastMedicine, lastSupplement, lastPump, activeBreastFeed, lastPotty] = await Promise.all([
     prisma.feedLog.findFirst({ where: { babyId, deletedAt: null }, orderBy: { time: 'desc' }, include: { caretaker: { select: { name: true } }, unit: { select: { unitAbbr: true } } } }),
     prisma.diaperLog.findFirst({ where: { babyId, deletedAt: null }, orderBy: { time: 'desc' }, include: { caretaker: { select: { name: true } } } }),
     prisma.sleepLog.findFirst({ where: { babyId, deletedAt: null }, orderBy: { startTime: 'desc' }, include: { caretaker: { select: { name: true } } } }),
@@ -80,10 +80,11 @@ async function handleGet(req: NextRequest, ctx: ApiKeyContext, routeContext: any
     prisma.medicineLog.findFirst({ where: { babyId, deletedAt: null, medicine: { isSupplement: true } }, orderBy: { time: 'desc' }, include: { medicine: { select: { name: true } } } }),
     prisma.pumpLog.findFirst({ where: { babyId, deletedAt: null }, orderBy: { startTime: 'desc' } }),
     prisma.activeBreastFeed.findUnique({ where: { babyId } }),
+    prisma.pottyLog.findFirst({ where: { babyId, deletedAt: null }, orderBy: { time: 'desc' }, include: { caretaker: { select: { name: true } } } }),
   ]);
 
   // Fetch daily counts in parallel
-  const [todaysFeeds, diapers, sleepLogs, bathCount, medicineCount, supplementCount] = await Promise.all([
+  const [todaysFeeds, diapers, sleepLogs, bathCount, medicineCount, supplementCount, pottyLogs] = await Promise.all([
     // Pre-buffered so a breast session straddling midnight groups with its
     // pre-midnight sibling row (and is then attributed to yesterday)
     prisma.feedLog.findMany({ where: { babyId, deletedAt: null, time: { gte: new Date(today.getTime() - SESSION_TOLERANCE_MS) } }, select: { type: true, time: true, side: true } }),
@@ -102,11 +103,17 @@ async function handleGet(req: NextRequest, ctx: ApiKeyContext, routeContext: any
     prisma.bathLog.count({ where: { babyId, deletedAt: null, time: { gte: today } } }),
     prisma.medicineLog.count({ where: { babyId, deletedAt: null, time: { gte: today }, medicine: { isSupplement: false } } }),
     prisma.medicineLog.count({ where: { babyId, deletedAt: null, time: { gte: today }, medicine: { isSupplement: true } } }),
+    prisma.pottyLog.findMany({ where: { babyId, deletedAt: null, time: { gte: today } }, select: { outcome: true } }),
   ]);
 
   const diapersByType: Record<string, number> = {};
   diapers.forEach((d) => {
     diapersByType[d.type] = (diapersByType[d.type] || 0) + 1;
+  });
+
+  const pottyByOutcome: Record<string, number> = {};
+  pottyLogs.forEach((p) => {
+    pottyByOutcome[p.outcome] = (pottyByOutcome[p.outcome] || 0) + 1;
   });
 
   const sleepMinutes = sleepLogs.reduce((sum, s) => {
@@ -189,6 +196,14 @@ async function handleGet(req: NextRequest, ctx: ApiKeyContext, routeContext: any
       duration: lastPump.duration,
       isActive: !lastPump.endTime,
     } : null,
+    potty: lastPotty ? {
+      id: lastPotty.id,
+      time: lastPotty.time.toISOString(),
+      minutesAgo: minutesAgo(lastPotty.time),
+      outcome: lastPotty.outcome,
+      what: lastPotty.what,
+      caretakerName: lastPotty.caretaker?.name || null,
+    } : null,
   };
 
   // Live breastfeed timer state (fold in time accruing on the active side)
@@ -224,6 +239,8 @@ async function handleGet(req: NextRequest, ctx: ApiKeyContext, routeContext: any
       baths: bathCount,
       medicines: medicineCount,
       supplements: supplementCount,
+      potty: pottyLogs.length,
+      pottyByOutcome,
     },
     warnings: {
       feedOverdue,

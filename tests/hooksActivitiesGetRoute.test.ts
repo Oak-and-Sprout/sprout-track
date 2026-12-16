@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => {
       bathLog: delegate(),
       measurement: delegate(),
       medicineLog: delegate(),
+      pottyLog: delegate(),
     },
   };
 });

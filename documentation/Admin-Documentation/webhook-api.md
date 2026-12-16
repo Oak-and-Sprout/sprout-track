@@ -206,7 +206,8 @@ curl -s \
       "bath": { "time": "...", "minutesAgo": 300, "bathType": "Full Bath" },
       "medicine": { "time": "...", "minutesAgo": 480, "medicineName": "Infant Tylenol" },
       "supplement": { "time": "...", "minutesAgo": 600, "supplementName": "Vitamin D Drops" },
-      "pump": { "startTime": "...", "minutesAgo": 200, "duration": 15, "isActive": false }
+      "pump": { "startTime": "...", "minutesAgo": 200, "duration": 15, "isActive": false },
+      "potty": { "id": "...", "time": "...", "minutesAgo": 30, "outcome": "SUCCESS", "what": "WET", "caretakerName": "Mom" }
     },
     "activeFeed": {
       "sessionStartTime": "2026-03-12T15:10:00.000Z",
@@ -225,7 +226,9 @@ curl -s \
       "naps": 2,
       "baths": 1,
       "medicines": 1,
-      "supplements": 2
+      "supplements": 2,
+      "potty": 5,
+      "pottyByOutcome": { "SUCCESS": 3, "ACCIDENT": 1, "ATTEMPT": 1 }
     },
     "warnings": {
       "feedOverdue": false,
@@ -251,7 +254,7 @@ Activity logs with optional filtering and cursor pagination, newest first by def
 
 | Param | Default | Description |
 |-------|---------|-------------|
-| `type` | all | Filter by type: `feed`, `diaper`, `sleep`, `note`, `pump`, `play`, `bath`, `measurement`, `medicine`, `supplement`, `food` |
+| `type` | all | Filter by type: `feed`, `diaper`, `sleep`, `note`, `pump`, `play`, `bath`, `measurement`, `medicine`, `supplement`, `food`, `potty` |
 | `limit` | 10 | Max activities per page, across all requested types (1–200) |
 | `since` | 24h ago* | ISO 8601 datetime, inclusive lower bound |
 | `until` | none | ISO 8601 datetime, exclusive upper bound |
@@ -709,6 +712,23 @@ New catalog foods are created only after every other field has been validated, s
 **playType:** `TUMMY_TIME`, `INDOOR_PLAY`, `OUTDOOR_PLAY`, `WALK`, or `CUSTOM`
 Optional fields: `duration` (minutes), `notes`, `activities` (sub-category string)
 
+#### Potty
+
+For potty training and elimination communication.
+
+```json
+{
+  "type": "potty",
+  "outcome": "SUCCESS",
+  "what": "WET",
+  "notes": "Asked for it herself"
+}
+```
+
+**outcome** (required): `SUCCESS` (in the potty), `ACCIDENT`, or `ATTEMPT` (tried, nothing came). A missing or unknown value returns `400 INVALID_OUTCOME`.
+**what** (optional): `WET`, `DIRTY`, or `BOTH`. Always stored as `null` for an `ATTEMPT`.
+Both are case-insensitive. `PUT` takes the same fields; changing `outcome` to `ATTEMPT` clears `what`.
+
 ---
 
 ### POST /babies/:babyId/activities/batch
@@ -849,7 +869,7 @@ Returns valid values for use with POST endpoints. Use this to discover medicines
 
 | Param | Default | Description |
 |-------|---------|-------------|
-| `type` | all | `medicines`, `supplements`, `sleep-locations`, `play-categories`, `feed-types`, `diaper-conditions`, `diaper-colors`, `sleep-qualities`, `bath-types`, `units`, `foods`, or `food-enjoyments` |
+| `type` | all | `medicines`, `supplements`, `sleep-locations`, `play-categories`, `feed-types`, `diaper-conditions`, `diaper-colors`, `sleep-qualities`, `bath-types`, `units`, `foods`, `food-enjoyments`, `potty-outcomes`, or `potty-what` |
 | `playType` | -- | Filter play categories by play type |
 
 ```bash
@@ -892,7 +912,9 @@ curl -s \
       { "id": "...", "name": "Banana", "commonAllergen": false, "notes": null },
       { "id": "...", "name": "Peanut Butter", "commonAllergen": true, "notes": null }
     ],
-    "foodEnjoyments": ["HATED", "DISLIKED", "NEUTRAL", "LIKED", "LOVED"]
+    "foodEnjoyments": ["HATED", "DISLIKED", "NEUTRAL", "LIKED", "LOVED"],
+    "pottyOutcomes": ["SUCCESS", "ACCIDENT", "ATTEMPT"],
+    "pottyWhat": ["WET", "DIRTY", "BOTH"]
   }
 }
 ```
