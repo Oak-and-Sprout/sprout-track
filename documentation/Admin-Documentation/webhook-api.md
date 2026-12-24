@@ -206,7 +206,8 @@ curl -s \
       "bath": { "time": "...", "minutesAgo": 300, "bathType": "Full Bath" },
       "medicine": { "time": "...", "minutesAgo": 480, "medicineName": "Infant Tylenol" },
       "supplement": { "time": "...", "minutesAgo": 600, "supplementName": "Vitamin D Drops" },
-      "pump": { "startTime": "...", "minutesAgo": 200, "duration": 15, "isActive": false }
+      "pump": { "startTime": "...", "minutesAgo": 200, "duration": 15, "isActive": false },
+      "drink": { "time": "...", "minutesAgo": 30, "drinkType": "Water", "amount": 2, "unitAbbr": "OZ" }
     },
     "activeFeed": {
       "sessionStartTime": "2026-03-12T15:10:00.000Z",
@@ -225,7 +226,8 @@ curl -s \
       "naps": 2,
       "baths": 1,
       "medicines": 1,
-      "supplements": 2
+      "supplements": 2,
+      "drinks": 3
     },
     "warnings": {
       "feedOverdue": false,
@@ -251,7 +253,7 @@ Activity logs with optional filtering and cursor pagination, newest first by def
 
 | Param | Default | Description |
 |-------|---------|-------------|
-| `type` | all | Filter by type: `feed`, `diaper`, `sleep`, `note`, `pump`, `play`, `bath`, `measurement`, `medicine`, `supplement`, `food` |
+| `type` | all | Filter by type: `feed`, `diaper`, `sleep`, `note`, `pump`, `play`, `bath`, `measurement`, `medicine`, `supplement`, `food`, `drink` |
 | `limit` | 10 | Max activities per page, across all requested types (1–200) |
 | `since` | 24h ago* | ISO 8601 datetime, inclusive lower bound |
 | `until` | none | ISO 8601 datetime, exclusive upper bound |
@@ -695,6 +697,30 @@ The meal-level `hadReaction`/`reactionDescription` stored on the log are derived
 
 New catalog foods are created only after every other field has been validated, so a rejected request never leaves partial catalog entries behind. The response `details` use the same shape as `GET /activities` (see above).
 
+#### Drink
+
+Logs water, tea, juice or any other drink that isn't a milk feed. Drinks are kept apart from `feed`: they don't reset the feed timer, count as a feed or add to the milk total.
+
+```json
+{
+  "type": "drink",
+  "drinkType": "Water",
+  "amount": 2,
+  "unitAbbr": "OZ"
+}
+```
+
+`drinkType` is required: `Water`, `Tea` or `Juice` (case-insensitive; also listed by `GET /reference?type=drink-types`), or any other name up to 50 characters, stored as sent.
+
+Optional fields: `amount`, `unitAbbr`, `notes`. `unitAbbr` is `OZ` or `ML` (case-insensitive) and is only stored with an `amount`; an amount without a unit gets the family's default bottle unit.
+
+| Code | Status | Description |
+|------|--------|-------------|
+| `INVALID_DRINK_TYPE` | 400 | `drinkType` is missing, empty or too long |
+| `INVALID_AMOUNT` | 400 | `amount` isn't a positive number |
+| `INVALID_UNIT` | 400 | `unitAbbr` isn't `OZ` or `ML` |
+| `INVALID_NOTES` | 400 | `notes` isn't a string |
+
 #### Play
 
 ```json
@@ -775,13 +801,15 @@ For `feed`, `duration` (or `feedDuration`) is in minutes, matching POST -- it is
 
 For `food`, the fields are the same as POST (`foodName`/`foodId` or `foods`, `amount`, `unitAbbr`, `enjoyment`, `notes`, `time`). Sending any food field replaces the meal's foods (unknown names are added to the catalog). To change a reaction or a per-food amount/enjoyment, send the food(s) again with the new values; per-food amounts sent this way replace the meal `amount`/`unitAbbr` as on POST. `amount: null` also clears the unit; `unitAbbr` on a log without an amount is rejected; adding an `amount` to a log without a unit applies the family's default solids unit. An unknown `foodId` returns `404 ACTIVITY_NOT_FOUND` with a message naming the food.
 
+For `drink`, an `amount` without a unit keeps the stored unit, `amount: null` also clears the unit, and a `unitAbbr` on a log without an amount is rejected.
+
 **PUT error codes:**
 
 | Code | Status | Description |
 |------|--------|-------------|
 | `INVALID_ROUTE` | 400 | Missing `babyId`/`activityId` in the path |
 | `INVALID_JSON` | 400 | Body is not a JSON object |
-| `INVALID_ACTIVITY_TYPE` | 400 | `type` missing or not one of the eleven supported types |
+| `INVALID_ACTIVITY_TYPE` | 400 | `type` missing or not one of the twelve supported types |
 | `INVALID_FIELD` | 400 | Body includes a field the declared `type` doesn't accept |
 | `ACTIVITY_NOT_FOUND` | 404 | No matching, non-deleted activity of that type for this baby and family |
 | `INVALID_UPDATE` | 400 | A field failed validation (the message names the field), or no mutable field was sent |
@@ -794,7 +822,7 @@ curl -s -X PUT \
   http://localhost:3000/api/hooks/v1/babies/BABY_ID/activities/ACTIVITY_ID
 ```
 
-**Supported types:** `feed`, `diaper`, `sleep`, `note`, `pump`, `play`, `bath`, `measurement`, `medicine`, `supplement`, and `food`.
+**Supported types:** `feed`, `diaper`, `sleep`, `note`, `pump`, `play`, `bath`, `measurement`, `medicine`, `supplement`, `food`, and `drink`.
 
 The response includes `activityType`, `id`, `babyId`, `time` when applicable, `status: "updated"`, and type-specific confirmation details.
 
@@ -808,7 +836,7 @@ curl -s -X DELETE \
   http://localhost:3000/api/hooks/v1/babies/BABY_ID/activities/ACTIVITY_ID
 ```
 
-The hooks delete endpoint matches the current classic UI log behavior for these activity types: after confirming the row belongs to the API key's family and route baby, it hard-deletes the activity row. The exception is `food`, which is soft-deleted (marked deleted and hidden everywhere) because that is how the app deletes food logs. Add `?type=feed` if you already know the activity type and want to avoid type probing -- `?type=` accepts the same eleven activity type values as PUT. DELETE shares the write rate limit (30 requests/minute by default).
+The hooks delete endpoint matches the current classic UI log behavior for these activity types: after confirming the row belongs to the API key's family and route baby, it hard-deletes the activity row. The exception is `food`, which is soft-deleted (marked deleted and hidden everywhere) because that is how the app deletes food logs. Add `?type=feed` if you already know the activity type and want to avoid type probing -- `?type=` accepts the same twelve activity type values as PUT. DELETE shares the write rate limit (30 requests/minute by default).
 
 The response includes `activityType`, `id`, `babyId`, `time` when applicable, and `status: "deleted"`.
 
@@ -849,7 +877,7 @@ Returns valid values for use with POST endpoints. Use this to discover medicines
 
 | Param | Default | Description |
 |-------|---------|-------------|
-| `type` | all | `medicines`, `supplements`, `sleep-locations`, `play-categories`, `feed-types`, `diaper-conditions`, `diaper-colors`, `sleep-qualities`, `bath-types`, `units`, `foods`, or `food-enjoyments` |
+| `type` | all | `medicines`, `supplements`, `sleep-locations`, `play-categories`, `feed-types`, `diaper-conditions`, `diaper-colors`, `sleep-qualities`, `bath-types`, `units`, `foods`, `food-enjoyments`, or `drink-types` |
 | `playType` | -- | Filter play categories by play type |
 
 ```bash
@@ -892,7 +920,8 @@ curl -s \
       { "id": "...", "name": "Banana", "commonAllergen": false, "notes": null },
       { "id": "...", "name": "Peanut Butter", "commonAllergen": true, "notes": null }
     ],
-    "foodEnjoyments": ["HATED", "DISLIKED", "NEUTRAL", "LIKED", "LOVED"]
+    "foodEnjoyments": ["HATED", "DISLIKED", "NEUTRAL", "LIKED", "LOVED"],
+    "drinkTypes": ["Water", "Tea", "Juice"]
   }
 }
 ```

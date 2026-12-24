@@ -22,6 +22,7 @@ import MilestoneForm from '@/src/components/forms/MilestoneForm';
 import MedicineForm from '@/src/components/forms/MedicineForm';
 import ActivityForm from '@/src/components/forms/ActivityForm';
 import VaccineForm from '@/src/components/forms/VaccineForm';
+import DrinkForm from '@/src/components/forms/DrinkForm';
 import FoodForm from '@/src/components/forms/FoodForm';
 import PhotoForm from '@/src/components/forms/PhotoForm';
 import PhotoDetail from '@/src/components/PhotoDetail';
@@ -94,6 +95,7 @@ function HomeContent(): React.ReactElement {
   const [showMedicineModal, setShowMedicineModal] = useState(false);
   const [showActivityModal, setShowActivityModal] = useState(false);
   const [showVaccineModal, setShowVaccineModal] = useState<boolean>(false);
+  const [showDrinkModal, setShowDrinkModal] = useState<boolean>(false);
   const [showFoodModal, setShowFoodModal] = useState(false);
   const [showPhotoModal, setShowPhotoModal] = useState(false);
   const [photosEnabled, setPhotosEnabled] = useState(false);
@@ -565,6 +567,7 @@ function HomeContent(): React.ReactElement {
           onMedicineClick={() => setShowMedicineModal(true)}
           onPlayClick={() => setShowActivityModal(true)}
           onVaccineClick={() => setShowVaccineModal(true)}
+          onDrinkClick={() => setShowDrinkModal(true)}
           onFoodClick={() => setShowFoodModal(true)}
           onPhotoClick={() => setShowPhotoModal(true)}
           photosEnabled={photosEnabled}
@@ -836,6 +839,19 @@ function HomeContent(): React.ReactElement {
           if (selectedBaby?.id) {
             triggerRefresh();
             checkActivityStatus(selectedBaby.id);
+          }
+        }}
+      />
+
+      {/* Drink Form */}
+      <DrinkForm
+        isOpen={showDrinkModal}
+        onClose={() => setShowDrinkModal(false)}
+        babyId={selectedBaby?.id || ''}
+        initialTime={localTime}
+        onSuccess={() => {
+          if (selectedBaby?.id) {
+            triggerRefresh();
           }
         }}
       />

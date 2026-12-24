@@ -4,7 +4,7 @@
 // are merged, and the first `limit` rows form the page. Tie-breaking on the
 // activity type means ids are only ever compared within one table.
 
-export const ACTIVITY_TYPES = ['sleep', 'feed', 'diaper', 'note', 'pump', 'play', 'bath', 'measurement', 'medicine', 'supplement', 'food'] as const;
+export const ACTIVITY_TYPES = ['sleep', 'feed', 'diaper', 'note', 'pump', 'play', 'bath', 'measurement', 'medicine', 'supplement', 'food', 'drink'] as const;
 export type ActivityType = typeof ACTIVITY_TYPES[number];
 
 export const DEFAULT_PAGE_LIMIT = 10;

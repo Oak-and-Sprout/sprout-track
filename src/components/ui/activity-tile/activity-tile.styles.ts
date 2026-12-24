@@ -24,6 +24,7 @@ export const activityTileStyles = {
       medicine: "",
       vaccine: "",
       food: "",
+      drink: "",
       default: ""
     }
   },
@@ -43,6 +44,7 @@ export const activityTileStyles = {
       medicine: "",
       vaccine: "",
       food: "",
+      drink: "",
       default: ""
     }
   },
@@ -61,6 +63,7 @@ export const activityTileStyles = {
       medicine: "text-red-600",
       vaccine: "text-red-600",
       food: "text-lime-600",
+      drink: "text-cyan-600",
       milestone: "text-pink-600",
       default: "text-gray-800"
     },
@@ -78,6 +81,7 @@ export const activityTileStyles = {
       medicine: '/med-128.png',
       vaccine: '/vaccine-128.png',
       food: '/food-256.png',
+      drink: '/drink-128.png',
       default: '/default-128.png'
     }
   },

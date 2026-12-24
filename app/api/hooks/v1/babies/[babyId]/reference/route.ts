@@ -8,11 +8,12 @@ import { normalizeDoseMinTime } from '../../../dose-min-time';
 import { DEFAULT_SLEEP_LOCATIONS } from '@/src/constants/sleepLocations';
 import { applyLocationOrder } from '@/src/utils/sleepLocationUtils';
 import { FOOD_ENJOYMENT_VALUES } from '@/src/utils/foodLogUtils';
+import { DRINK_TYPES } from '@/src/utils/drinkLog';
 
 const VALID_TYPES = [
   'medicines', 'supplements', 'sleep-locations', 'play-categories', 'feed-types',
   'diaper-conditions', 'diaper-colors', 'sleep-qualities', 'bath-types', 'units',
-  'foods', 'food-enjoyments',
+  'foods', 'food-enjoyments', 'drink-types',
 ] as const;
 type RefType = typeof VALID_TYPES[number];
 
@@ -173,6 +174,9 @@ async function handleGet(req: NextRequest, ctx: ApiKeyContext, routeContext: any
   }
   if (!typeParam || typeParam === 'food-enjoyments') {
     data.foodEnjoyments = FOOD_ENJOYMENT_VALUES;
+  }
+  if (!typeParam || typeParam === 'drink-types') {
+    data.drinkTypes = DRINK_TYPES;
   }
 
   return hookSuccess(data, { familyId: ctx.familyId, babyId }, rl.headers);

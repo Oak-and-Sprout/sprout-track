@@ -110,6 +110,14 @@ describe('hooks reference route', () => {
       expect(payload.data.bathTypes).toEqual(['Full Bath', 'Sponge Bath', 'Wipe Down']);
     });
 
+    it('returns the built-in drink types', async () => {
+      const response = await GET(getRequest('?type=drink-types') as any, routeContext);
+      const payload = await json(response);
+
+      expect(response.status).toBe(200);
+      expect(payload.data).toEqual({ drinkTypes: ['Water', 'Tea', 'Juice'] });
+    });
+
     it('returns units from the Unit table', async () => {
       const response = await GET(getRequest('?type=units') as any, routeContext);
       const payload = await json(response);

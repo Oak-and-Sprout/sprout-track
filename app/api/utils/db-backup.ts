@@ -50,6 +50,7 @@ const TABLE_IMPORT_ORDER = [
   'BreastMilkAdjustment',
   'PlayLog',
   'BathLog',
+  'DrinkLog',
   'Measurement',
   'ActiveBreastFeed',
 
@@ -126,6 +127,7 @@ const DATE_COLUMNS: Record<string, string[]> = {
   BreastMilkAdjustment: ['time', 'createdAt', 'updatedAt', 'deletedAt'],
   PlayLog: ['startTime', 'endTime', 'createdAt', 'updatedAt', 'deletedAt'],
   BathLog: ['time', 'createdAt', 'updatedAt', 'deletedAt'],
+  DrinkLog: ['time', 'createdAt', 'updatedAt', 'deletedAt'],
   Measurement: ['date', 'createdAt', 'updatedAt', 'deletedAt'],
   Contact: ['createdAt', 'updatedAt', 'deletedAt'],
   CalendarEvent: ['startTime', 'endTime', 'recurrenceEnd', 'createdAt', 'updatedAt', 'deletedAt'],

@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => {
       breastMilkAdjustment: findMany(),
       vaccineLog: findMany(),
       foodLog: findMany(),
+      drinkLog: findMany(),
       food: findMany(),
     },
   };
@@ -61,6 +62,7 @@ const findManyDelegates = [
   mocks.prisma.breastMilkAdjustment,
   mocks.prisma.vaccineLog,
   mocks.prisma.foodLog,
+  mocks.prisma.drinkLog,
   mocks.prisma.food,
 ];
 
@@ -107,6 +109,21 @@ describe('timeline export route', () => {
       )
     );
     expect((await response.arrayBuffer()).byteLength).toBeGreaterThan(0);
+  });
+});
+
+describe('timeline export route — drinks (#332)', () => {
+  it('exports a drink on its own row with type, amount and unit', async () => {
+    mocks.prisma.feedLog.findMany.mockResolvedValue([]);
+    mocks.prisma.drinkLog.findMany.mockResolvedValue([
+      { id: 'drink-1', babyId: 'baby-1', time: new Date('2026-08-31T10:00:00.000Z'), drinkType: 'Water', drinkAmount: 60, unitAbbr: 'ML', notes: 'from a cup', caretaker: { name: 'Mama' } },
+    ]);
+    const csv = await (await GET(exportRequest('csv', 'en') as any)).text();
+    const [header, row] = csv.replace('\uFEFF', '').trim().split(/\r?\n/).map((line) => line.slice(1, -1).split('","'));
+
+    expect(Object.fromEntries(header.map((name, i) => [name, row[i]]))).toMatchObject({
+      'Activity Type': 'Drink', 'Sub-Type': 'Water', Amount: '60', Unit: 'ML', Notes: 'from a cup', Caretaker: 'Mama',
+    });
   });
 });
 
