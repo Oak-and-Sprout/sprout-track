@@ -32,6 +32,7 @@ index.tsx (Main Component)
 - **Pagination**: Control how many activities to display per page
 - **Activity Details**: View detailed information about selected activities
 - **Edit & Delete**: Modify or remove activities as needed
+- **Duplicate** (food logs only): Open the food form with a copy of the meal at the current time, saved as a new entry
 
 ## How to Use
 

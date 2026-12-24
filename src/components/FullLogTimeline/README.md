@@ -8,7 +8,7 @@ A comprehensive timeline component that displays activities over a date range wi
 - Activity filtering by type (sleep, feed, diaper, note, bath, pump, milestone, measurement)
 - Quick date range filters (2 days, 7 days, 30 days)
 - Pagination controls for viewing large sets of activities
-- Activity details view with edit and delete functionality
+- Activity details view with edit and delete functionality, plus Duplicate for food logs
 - Dark mode support with consistent styling
 
 ## Usage

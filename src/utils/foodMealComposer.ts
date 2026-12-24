@@ -141,6 +141,14 @@ export function seedMealAmounts(meal: MealFood[], row: FoodAmountDraft): { meal:
 }
 
 /**
+ * The tags for a copy of a saved meal: same foods, amounts and units, without
+ * the reactions and enjoyment, which describe the original meal only.
+ */
+export function duplicateMeal(meal: MealFood[]): MealFood[] {
+  return meal.map(tag => ({ ...tag, hadReaction: false, reactionDescription: '', enjoyment: null }));
+}
+
+/**
  * The row amount to save: a single food's own amount; for several foods none
  * (the server derives it from the per-food amounts), unless only a pre-#271
  * shared amount exists.
