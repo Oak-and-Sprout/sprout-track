@@ -55,6 +55,7 @@ export interface FullLogActivityDetailsProps {
   onClose: () => void;
   onDelete: (activity: ActivityType) => void;
   onEdit: (activity: ActivityType, type: 'sleep' | 'feed' | 'diaper' | 'note' | 'bath' | 'pump' | 'breast-milk-adjustment' | 'milestone' | 'measurement' | 'medicine' | 'play' | 'vaccine' | 'food') => void;
+  onDuplicate?: (activity: ActivityType) => void; // Food logs only: open the form with a copy of the entry
 }
 
 export interface ActivityDetail {

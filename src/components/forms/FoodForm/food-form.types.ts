@@ -17,6 +17,8 @@ export interface FoodFormProps {
   onSuccess?: () => void;
   /** Existing food log to edit; omit to log a new food try */
   activity?: FoodLogResponse;
+  /** Existing food log to copy into a new entry at the current time; ignored when `activity` is set */
+  duplicateFrom?: FoodLogResponse;
 }
 
 /** Submit-related state LogFoodTab reports up for the FormPage footer buttons */
@@ -35,6 +37,7 @@ export interface LogFoodTabProps {
   onSuccess?: () => void;
   refreshData: () => void;
   activity?: FoodLogResponse;
+  duplicateFrom?: FoodLogResponse;
   /** Family food catalog, fetched by the parent form */
   foods: FoodResponse[];
   onFoodsUpdated: (foods: FoodResponse[]) => void;
