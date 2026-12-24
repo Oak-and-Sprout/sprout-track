@@ -61,6 +61,7 @@ export const TABLE_IMPORT_ORDER = [
   'BreastMilkAdjustment',
   'PlayLog',
   'BathLog',
+  'DrinkLog',
   'Measurement',
   'ActiveBreastFeed',
   'ActiveActivity',

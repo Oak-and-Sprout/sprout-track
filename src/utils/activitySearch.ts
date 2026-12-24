@@ -1,6 +1,7 @@
 import { Settings } from '@prisma/client';
 import { ActivityType } from '@/src/components/FullLogTimeline/full-log-timeline.types';
 import { getActivityDescription } from '@/src/components/Timeline/utils';
+import { drinkTypeLabel, isDrinkActivity } from '@/src/utils/drinkLog';
 
 // Search function to check if activity matches search query
 export const matchesActivitySearch = (activity: ActivityType, query: string, settings: Settings | null, t: (key: string) => string): boolean => {
@@ -145,6 +146,11 @@ const matchesStoredFields = (activity: ActivityType, searchLower: string, t: (ke
     return false;
   }
   
+  if (isDrinkActivity(activity)) {
+    return [activity.drinkType, drinkTypeLabel(activity.drinkType, t), activity.drinkAmount?.toString(), activity.unitAbbr, activity.notes]
+      .some((value) => value?.toLowerCase().includes(searchLower));
+  }
+
   if (isPumpActivity(activity)) {
     if (activity.leftAmount && activity.leftAmount.toString().includes(searchLower)) return true;
     if (activity.rightAmount && activity.rightAmount.toString().includes(searchLower)) return true;

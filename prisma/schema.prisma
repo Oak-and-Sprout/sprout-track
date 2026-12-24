@@ -203,6 +203,7 @@ model Family {
   pumpLogs       PumpLog[]
   playLogs       PlayLog[]
   bathLogs       BathLog[]
+  drinkLogs      DrinkLog[]
   measurements   Measurement[]
   medicines      Medicine[]
   medicineLogs   MedicineLog[]
@@ -271,6 +272,7 @@ model Baby {
   pumpLogs     PumpLog[]
   playLogs     PlayLog[]
   bathLogs     BathLog[]
+  drinkLogs    DrinkLog[]
   measurements Measurement[]
   events       BabyEvent[] // New relationship for calendar events
   medicineLogs MedicineLog[] // New relationship for medicine logs
@@ -323,6 +325,7 @@ model Caretaker {
   pumpLogs      PumpLog[]
   playLogs      PlayLog[]
   bathLogs      BathLog[]
+  drinkLogs     DrinkLog[]
   measurements  Measurement[]
   medicineLogs  MedicineLog[] // Relation to MedicineLog model
   events        CaretakerEvent[] // New relationship for calendar events
@@ -773,6 +776,34 @@ model BathLog {
   // Add family relation
   family   Family? @relation(fields: [familyId], references: [id])
   familyId String? // Nullable initially for migration
+
+  // Relationships
+  baby        Baby       @relation(fields: [babyId], references: [id], onDelete: Cascade)
+  babyId      String
+  caretaker   Caretaker? @relation(fields: [caretakerId], references: [id])
+  caretakerId String?
+
+  @@index([time])
+  @@index([babyId])
+  @@index([caretakerId])
+  @@index([deletedAt])
+  @@index([familyId])
+}
+
+model DrinkLog {
+  id          String    @id @default(uuid())
+  time        DateTime
+  drinkType   String // "Water", "Tea", "Juice", or custom value
+  drinkAmount Float?
+  unitAbbr    String? // "OZ" or "ML", set whenever drinkAmount is
+  notes       String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+
+  // Add family relation
+  family   Family? @relation(fields: [familyId], references: [id])
+  familyId String?
 
   // Relationships
   baby        Baby       @relation(fields: [babyId], references: [id], onDelete: Cascade)

@@ -109,6 +109,7 @@ export async function createDataExport(exportData: {
   pumpLogs?: any[];
   playLogs?: any[];
   bathLogs?: any[];
+  drinkLogs?: any[];
   measurements?: any[];
   medicines?: any[];
   medicineLogs?: any[];
@@ -142,6 +143,7 @@ export async function createDataExport(exportData: {
     { key: 'pumpLogs', filename: 'pump-logs.csv' },
     { key: 'playLogs', filename: 'play-logs.csv' },
     { key: 'bathLogs', filename: 'bath-logs.csv' },
+    { key: 'drinkLogs', filename: 'drink-logs.csv' },
     { key: 'measurements', filename: 'measurements.csv' },
     { key: 'medicines', filename: 'medicines.csv' },
     { key: 'medicineLogs', filename: 'medicine-logs.csv' },

@@ -112,6 +112,7 @@ All activity tracking models share a common structure. This consistency is criti
 | `Milestone` | date | `title`, `description`, `category` (MOTOR, COGNITIVE, SOCIAL, LANGUAGE, CUSTOM) |
 | `Measurement` | date | `type` (HEIGHT, WEIGHT, HEAD_CIRCUMFERENCE, TEMPERATURE), `value`, `unit` |
 | `FoodLog` | time | `foods` (JSON items, see below), `foodId` (legacy/single-food FK), `amount`, `unitAbbr`, `enjoyment`, `hadReaction`, `reactionDescription`, `feedLogId` (soft link, no FK) |
+| `DrinkLog` | time | `drinkType` ("Water", "Tea", "Juice", or custom), `drinkAmount`, `unitAbbr` (OZ/ML, only with an amount), `notes`; not a feed: never counts as milk or resets the feed timer |
 | `MedicineLog` | time | `medicineId`, `doseAmount`, `unitAbbr` |
 | `VaccineLog` | time | `vaccineName`, `doseNumber`, has `VaccineDocument[]` |
 

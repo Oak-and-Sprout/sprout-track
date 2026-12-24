@@ -98,6 +98,7 @@ API routes live under `app/api/` and are organized by domain. Each folder contai
 |-------|----------|
 | `/api/sleep-log/` | Sleep and nap tracking |
 | `/api/feed-log/` | Feeding (breast, bottle; legacy solids) |
+| `/api/drink-log/` | Water, tea, juice and other drinks that aren't milk feeds |
 | `/api/food-log/` | Food tracker meals (one or more foods, per-food amount/enjoyment/reaction) |
 | `/api/diaper-log/` | Diaper changes |
 | `/api/bath-log/` | Bath logging |

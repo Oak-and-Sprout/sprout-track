@@ -40,6 +40,7 @@ const mocks = vi.hoisted(() => {
       bathLog: delegate(),
       measurement: delegate(),
       medicineLog: delegate(),
+      drinkLog: delegate(),
     },
   };
 });
@@ -79,6 +80,7 @@ function resetDelegates() {
     mocks.prisma.measurement,
     mocks.prisma.medicineLog,
     mocks.prisma.foodLog,
+    mocks.prisma.drinkLog,
   ]) {
     delegate.findFirst.mockReset();
     delegate.update.mockReset();
@@ -121,6 +123,7 @@ describe('hooks activity mutation route', () => {
     ['measurement', mocks.prisma.measurement, { type: 'measurement', value: 12.5 }, { id: 'activity-1', babyId: 'baby-1', date: new Date('2026-07-18T10:00:00Z'), type: 'WEIGHT', value: 12.5, unit: 'LB', notes: null }],
     ['medicine', mocks.prisma.medicineLog, { type: 'medicine', medicineName: 'Vitamin D' }, { id: 'activity-1', babyId: 'baby-1', time: new Date('2026-07-18T10:00:00Z'), medicine: { name: 'Vitamin D' }, doseAmount: 1, unitAbbr: 'ML', notes: null }],
     ['supplement', mocks.prisma.medicineLog, { type: 'supplement', supplementName: 'Vitamin D' }, { id: 'activity-1', babyId: 'baby-1', time: new Date('2026-07-18T10:00:00Z'), medicine: { name: 'Vitamin D' }, doseAmount: 1, unitAbbr: 'ML', notes: null }],
+    ['drink', mocks.prisma.drinkLog, { type: 'drink', amount: 90 }, { id: 'activity-1', babyId: 'baby-1', time: new Date('2026-07-18T10:00:00Z'), drinkType: 'Water', drinkAmount: 90, unitAbbr: 'ML', notes: null }],
   ])('updates %s activities through API-key auth', async (type, delegate, body, row) => {
     const existing = row as Record<string, unknown>;
     delegate.findFirst.mockResolvedValue({ id: 'activity-1', babyId: 'baby-1', time: existing.time, startTime: existing.startTime, date: existing.date });
@@ -136,6 +139,16 @@ describe('hooks activity mutation route', () => {
       where: expect.objectContaining({ id: 'activity-1', babyId: 'baby-1', familyId: 'family-1', deletedAt: null }),
     }));
     expect(delegate.update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'activity-1' } }));
+  });
+
+  it('keeps the stored unit of a drink when only its amount changes', async () => {
+    const row = { id: 'activity-1', babyId: 'baby-1', time: new Date('2026-07-18T10:00:00Z'), drinkAmount: 2, unitAbbr: 'OZ' };
+    mocks.prisma.drinkLog.findFirst.mockResolvedValue(row);
+    mocks.prisma.drinkLog.update.mockResolvedValue({ ...row, drinkType: 'Tea', drinkAmount: 3, notes: null });
+
+    await PUT(request('PUT', { type: 'drink', amount: 3 }) as any, routeContext);
+
+    expect(mocks.prisma.drinkLog.update).toHaveBeenCalledWith({ where: { id: 'activity-1' }, data: { drinkAmount: 3, unitAbbr: 'OZ' } });
   });
 
   it('updates a diaper activity to DRY', async () => {

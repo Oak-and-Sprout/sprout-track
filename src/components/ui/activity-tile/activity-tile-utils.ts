@@ -2,6 +2,7 @@ import { ActivityType } from './activity-tile.types';
 import { BathLogResponse, PumpLogResponse, PlayLogResponse, MeasurementResponse, MilestoneResponse, MedicineLogResponse, VaccineLogResponse } from '@/app/api/types';
 import { useTimezone } from '@/app/context/timezone';
 import { isDirtyDiaper } from '@/src/utils/diaperStats';
+import { isDrinkActivity } from '@/src/utils/drinkLog';
 
 /**
  * Gets the activity time from different activity types
@@ -22,7 +23,7 @@ export const getActivityTime = (activity: ActivityType): string => {
 /**
  * Determines the variant based on the activity type
  */
-export const getActivityVariant = (activity: ActivityType): 'sleep' | 'feed' | 'diaper' | 'note' | 'bath' | 'pump' | 'play' | 'measurement' | 'milestone' | 'medicine' | 'vaccine' | 'food' | 'default' => {
+export const getActivityVariant = (activity: ActivityType): 'sleep' | 'feed' | 'diaper' | 'note' | 'bath' | 'pump' | 'play' | 'measurement' | 'milestone' | 'medicine' | 'vaccine' | 'food' | 'drink' | 'default' => {
   // Check for play log before sleep (both have 'type' and 'duration' but play has 'activities')
   if ('type' in activity && 'startTime' in activity && 'activities' in activity) {
     const playTypes = ['TUMMY_TIME', 'INDOOR_PLAY', 'OUTDOOR_PLAY', 'WALK', 'CUSTOM'];
@@ -30,6 +31,7 @@ export const getActivityVariant = (activity: ActivityType): 'sleep' | 'feed' | '
   }
   // Food before feed: FoodLog also has optional amount (#203 / #247)
   if ('foodId' in activity || 'foods' in activity || 'foodItems' in activity) return 'food';
+  if (isDrinkActivity(activity)) return 'drink';
   if ('type' in activity) {
     if ('duration' in activity && 'quality' in activity) return 'sleep';
     if ('duration' in activity && 'location' in activity && !('amount' in activity) && !('condition' in activity)) return 'sleep';
@@ -236,6 +238,13 @@ export const useActivityDescription = () => {
       };
     }
     
+    if (isDrinkActivity(activity)) {
+      return {
+        type: activity.drinkType,
+        details: formatDateTime(activity.time)
+      };
+    }
+
     // Type guard for VaccineLogResponse
     const isVaccineLog = (activity: ActivityType): activity is VaccineLogResponse => {
       return 'vaccineName' in activity;

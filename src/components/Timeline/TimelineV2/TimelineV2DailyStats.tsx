@@ -20,7 +20,8 @@ import {
   Baby,
   Syringe,
   Camera,
-  Apple
+  Apple,
+  CupSoda
 } from 'lucide-react';
 import { diaper, bottleBaby } from '@lucide/lab';
 import { Button } from '@/src/components/ui/button';
@@ -44,6 +45,7 @@ import { fetchPhotosEnabled } from '@/src/utils/photoClientApi';
 import { countUniquePhotoIds } from '@/src/utils/photoUtils';
 import { isDirtyDiaper, isWetDiaper } from '@/src/utils/diaperStats';
 import { formatAmount } from '@/src/utils/formatAmount';
+import { isDrinkActivity, roundVolume, sumDrinks } from '@/src/utils/drinkLog';
 
 import './TimelineV2DailyStats.css';
 
@@ -287,6 +289,11 @@ const TimelineV2DailyStats: React.FC<TimelineV2DailyStatsProps> = ({
       }
     });
 
+    const drinkTotals = sumDrinks(
+      activities.filter(isDrinkActivity).filter(({ time }) => new Date(time) >= startOfDay && new Date(time) <= endOfDay),
+      preferredUnit
+    );
+
     // Feed stats: bottle + breast (grouped into nursing sessions, issue #198)
     // counted together, solids counted separately (issue #207).
     const feedStats = aggregateFeedStats(activities, windowActivities, startOfDay, endOfDay, preferredUnit);
@@ -411,6 +418,20 @@ const TimelineV2DailyStats: React.FC<TimelineV2DailyStatsProps> = ({
         icon: <Apple className="h-full w-full" aria-hidden="true" />,
         bgColor: 'bg-gray-50',
         iconColor: 'text-[#BBD444]', // matches food timeline entries
+        borderColor: 'border-gray-500',
+        bgActiveColor: 'bg-gray-100'
+      });
+    }
+
+    // Drinks tile (issue #332): kept apart from the milk total in the feed tile
+    if (drinkTotals.count > 0) {
+      tiles.push({
+        filter: 'drink',
+        label: drinkTotals.amount > 0 ? `${t('Drinks')}: ${roundVolume(drinkTotals.amount, preferredUnit)} ${unitSymbol(preferredUnit)}` : t('Drinks'),
+        value: drinkTotals.count.toString(),
+        icon: <CupSoda className="h-full w-full" aria-hidden="true" />,
+        bgColor: 'bg-gray-50',
+        iconColor: 'text-[#06b6d4]', // cyan-500 - matches timeline
         borderColor: 'border-gray-500',
         bgActiveColor: 'bg-gray-100'
       });
