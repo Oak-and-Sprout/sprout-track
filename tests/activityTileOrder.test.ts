@@ -32,7 +32,7 @@ describe('mergeMissingActivityTiles', () => {
       order: ['sleep', 'feed', 'diaper', 'note'],
       visible: ['sleep', 'feed', 'diaper', 'note'],
     });
-    expect(result.order.slice(0, 5)).toEqual(['sleep', 'feed', 'food', 'diaper', 'note']);
+    expect(result.order.slice(0, 6)).toEqual(['sleep', 'feed', 'food', 'drink', 'diaper', 'note']);
     expect(result.order).toEqual([...DEFAULT_ACTIVITY_TILE_ORDER]);
     expect(result.visible).toContain('food');
   });

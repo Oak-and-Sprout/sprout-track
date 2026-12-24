@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => {
       bathLog: delegate(),
       measurement: delegate(),
       medicineLog: delegate(),
+      drinkLog: delegate(),
     },
   };
 });
@@ -91,6 +92,19 @@ describe('hooks activities GET pagination', () => {
     expect(medicine).toMatchObject({ babyId: 'baby-1', medicine: { isSupplement: false } });
     expect(supplement).toMatchObject({ babyId: 'baby-1', medicine: { isSupplement: true } });
     expect(mocks.prisma.foodLog.findMany.mock.calls[0][0].where).toMatchObject({ babyId: 'baby-1', familyId: 'family-1' });
+  });
+
+  it('lists drinks with their amount and unit (#332)', async () => {
+    mocks.prisma.drinkLog.findMany.mockResolvedValue([
+      { id: 'dr1', time: new Date('2025-08-03T00:00:00Z'), drinkType: 'Tea', drinkAmount: 80, unitAbbr: 'ML', notes: null, caretaker: { name: 'Mama' } },
+    ]);
+    const { status, body } = await get('?type=drink');
+    expect(status).toBe(200);
+    expect(body.data.activities).toEqual([{
+      activityType: 'drink', id: 'dr1', time: '2025-08-03T00:00:00.000Z', caretakerName: 'Mama',
+      details: { drinkType: 'Tea', amount: 80, unitAbbr: 'ML', notes: null },
+    }]);
+    expect(mocks.prisma.feedLog.findMany).not.toHaveBeenCalled();
   });
 
   it('returns an honest hasMore and a cursor that resumes after the last row', async () => {

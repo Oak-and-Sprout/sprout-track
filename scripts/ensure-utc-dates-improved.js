@@ -25,6 +25,7 @@ const dateFieldsByModel = {
   PumpLog: ['startTime', 'endTime', 'createdAt', 'updatedAt', 'deletedAt'],
   PlayLog: ['startTime', 'endTime', 'createdAt', 'updatedAt', 'deletedAt'],
   BathLog: ['time', 'createdAt', 'updatedAt', 'deletedAt'],
+  DrinkLog: ['time', 'createdAt', 'updatedAt', 'deletedAt'],
   Measurement: ['date', 'createdAt', 'updatedAt', 'deletedAt'],
   Unit: ['createdAt', 'updatedAt']
 };

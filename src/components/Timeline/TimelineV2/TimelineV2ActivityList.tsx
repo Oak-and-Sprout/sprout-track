@@ -9,6 +9,7 @@ import { useTimezone } from '@/app/context/timezone';
 import { formatTimeDisplay, formatDateShort } from '@/src/utils/dateFormat';
 import { useUnit } from '@/src/hooks/useUnit';
 import { FOOD_ENJOYMENT_LABELS, formatFoodLogAmountSummary, isFoodLogActivity, isValidEnjoyment } from '@/src/utils/foodLogUtils';
+import { drinkTypeLabel, isDrinkActivity } from '@/src/utils/drinkLog';
 import { useAuthedImage, useInView, photoFileUrl } from '@/src/hooks/useAuthedImage';
 import { getVisibleThumbnails } from '@/src/utils/photoUtils';
 import { TimelinePhotoInfo } from '@/app/api/types';
@@ -260,6 +261,7 @@ const TimelineV2ActivityList = ({
                             if (bgClass.includes('border-red-500')) return '#EF4444'; // red - vaccine
                             if (bgClass.includes('border-[#e11d48]')) return '#e11d48'; // rose - photo
                             if (bgClass.includes('bg-[#BBD444]')) return '#BBD444'; // lime - food
+                            if (bgClass.includes('bg-[#06b6d4]')) return '#06b6d4'; // cyan-500 - drink
                             return '#9ca3af'; // default gray
                           };
                           
@@ -270,6 +272,7 @@ const TimelineV2ActivityList = ({
                           let activityTypeClass = '';
                           if ('photoLogId' in activity) activityTypeClass = 'photo';
                           else if (isFoodLogActivity(activity)) activityTypeClass = 'food';
+                          else if (isDrinkActivity(activity)) activityTypeClass = 'drink';
                           else if ('activities' in activity && 'type' in activity && ['TUMMY_TIME', 'INDOOR_PLAY', 'OUTDOOR_PLAY', 'WALK', 'CUSTOM'].includes((activity as any).type)) activityTypeClass = 'play';
                           else if ('reason' in activity && 'amount' in activity && !('type' in activity) && !('leftAmount' in activity)) activityTypeClass = 'breast-milk-adjustment';
                           else if ('leftAmount' in activity || 'rightAmount' in activity) activityTypeClass = 'pump';
@@ -472,6 +475,15 @@ const TimelineV2ActivityList = ({
                                       return details.length > 0 ? details.join(' • ') : t('Diaper');
                                     }
                                     
+                                    if (isDrinkActivity(activity)) {
+                                      const parts = [drinkTypeLabel(activity.drinkType, t)];
+                                      if (activity.drinkAmount) parts.push(`${activity.drinkAmount} ${unitSymbol(activity.unitAbbr)}`);
+                                      if (activity.notes) {
+                                        parts.push(activity.notes.length > 30 ? activity.notes.substring(0, 30) + '...' : activity.notes);
+                                      }
+                                      return parts.join(' • ');
+                                    }
+
                                     if ('content' in activity) {
                                       return activity.content.length > 50 ? 
                                         activity.content.substring(0, 50) + '...' : 

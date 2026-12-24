@@ -40,6 +40,7 @@ import { formatPauseDuration } from '@/src/utils/pauseDisplay';
 import { isDirtyDiaper } from '@/src/utils/diaperStats';
 import { localizeSleepLocation } from '@/src/utils/sleepLocationUtils';
 import { formatSleepTimeSpan } from '@/src/utils/sleepTimeSpan';
+import { drinkTypeLabel, isDrinkActivity } from '@/src/utils/drinkLog';
 
 export { lbToLbOz, formatWeightDisplay };
 
@@ -66,6 +67,9 @@ export const getActivityIcon = (activity: ActivityType) => {
   // Food log (issue #203 / #247) — foodId or foods JSON
   if (isFoodLogActivity(activity)) {
     return pngIcon('/food-256.png');
+  }
+  if (isDrinkActivity(activity)) {
+    return pngIcon('/drink-128.png');
   }
   // Play activity - check before sleep since both have duration and type
   if (isPlayActivity(activity)) {
@@ -512,6 +516,18 @@ export const getActivityDetails = (activity: ActivityType, settings: Settings | 
     return {
       title: t('Note'),
       details: [...noteDetails, ...caretakerDetail],
+    };
+  }
+  if (isDrinkActivity(activity)) {
+    return {
+      title: t('Drink'),
+      details: [
+        { label: t('Time'), value: formatTime(activity.time, settings, true, t) },
+        { label: t('Type'), value: drinkTypeLabel(activity.drinkType, t) },
+        ...(activity.drinkAmount ? [{ label: t('Amount'), value: `${activity.drinkAmount} ${getSymbol(activity.unitAbbr, t)}` }] : []),
+        ...(activity.notes ? [{ label: t('Notes'), value: activity.notes }] : []),
+        ...caretakerDetail,
+      ],
     };
   }
   if ('soapUsed' in activity) {
@@ -983,6 +999,15 @@ export const getActivityDescription = (activity: ActivityType, settings: Setting
       details: [time, content].join(' • ')
     };
   }
+  if (isDrinkActivity(activity)) {
+    const time = formatTime(activity.time, settings, true, t);
+    const amount = activity.drinkAmount ? `${activity.drinkAmount} ${getSymbol(activity.unitAbbr, t)}` : '';
+    const notes = activity.notes ?? '';
+    return {
+      type: t('Drink'),
+      details: [time, drinkTypeLabel(activity.drinkType, t), amount, notes.length > 30 ? notes.slice(0, 30) + '...' : notes].filter(Boolean).join(' • ')
+    };
+  }
   if ('soapUsed' in activity) {
     const time = formatTime(activity.time, settings, true, t);
     // Determine bath details based on soap and shampoo usage
@@ -1148,6 +1173,7 @@ export const getActivityEndpoint = (activity: ActivityType): string => {
   if ('photoLogId' in activity) return 'photo-log';
   // Food log (issue #203 / #247)
   if (isFoodLogActivity(activity)) return 'food-log';
+  if (isDrinkActivity(activity)) return 'drink-log';
   // Check play activity before sleep since both have duration and type
   if (isPlayActivity(activity)) return 'play-log';
   // Check for breast milk adjustment before pump
@@ -1179,6 +1205,9 @@ export const getActivityStyle = (activity: ActivityType): ActivityStyle => {
   // and the sky-blue feed color
   if (isFoodLogActivity(activity)) {
     return { bg: 'bg-[#BBD444]', textColor: 'text-white' };
+  }
+  if (isDrinkActivity(activity)) {
+    return { bg: 'bg-[#06b6d4]', textColor: 'text-white' };
   }
   // Play activity - check before sleep since both have duration and type
   if (isPlayActivity(activity)) {

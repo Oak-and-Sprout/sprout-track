@@ -225,6 +225,23 @@ async function handleGet(req: NextRequest, ctx: ApiKeyContext, routeContext: any
     );
   }
 
+  if (types.includes('drink')) {
+    queries.push(
+      prisma.drinkLog.findMany({
+        ...page('drink', 'time', { babyId, deletedAt: null }),
+        include: { caretaker: { select: { name: true } } },
+      }).then((rows) => {
+        rows.forEach((r) => activities.push({
+          activityType: 'drink',
+          id: r.id,
+          time: r.time.toISOString(),
+          details: { drinkType: r.drinkType, amount: r.drinkAmount, unitAbbr: r.unitAbbr, notes: r.notes },
+          caretakerName: r.caretaker?.name || null,
+        }));
+      })
+    );
+  }
+
   await Promise.all(queries);
 
   const { page: trimmed, hasMore, nextCursor } = paginate(activities, limit, window.order);

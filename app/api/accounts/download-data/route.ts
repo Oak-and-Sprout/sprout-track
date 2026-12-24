@@ -54,6 +54,7 @@ async function handleGet(req: NextRequest, authContext: AuthResult) {
       pumpLogs,
       playLogs,
       bathLogs,
+      drinkLogs,
       measurements,
       medicines,
       medicineLogs,
@@ -72,6 +73,7 @@ async function handleGet(req: NextRequest, authContext: AuthResult) {
       prisma.pumpLog.findMany({ where: { familyId }, include: { baby: { select: { firstName: true, lastName: true } }, caretaker: { select: { name: true } } } }),
       prisma.playLog.findMany({ where: { familyId }, include: { baby: { select: { firstName: true, lastName: true } }, caretaker: { select: { name: true } } } }),
       prisma.bathLog.findMany({ where: { familyId }, include: { baby: { select: { firstName: true, lastName: true } }, caretaker: { select: { name: true } } } }),
+      prisma.drinkLog.findMany({ where: { familyId }, include: { baby: { select: { firstName: true, lastName: true } }, caretaker: { select: { name: true } } } }),
       prisma.measurement.findMany({ where: { familyId }, include: { baby: { select: { firstName: true, lastName: true } }, caretaker: { select: { name: true } } } }),
       prisma.medicine.findMany({ where: { familyId } }),
       prisma.medicineLog.findMany({ where: { familyId }, include: { baby: { select: { firstName: true, lastName: true } }, caretaker: { select: { name: true } }, medicine: { select: { name: true } } } }),
@@ -104,6 +106,7 @@ async function handleGet(req: NextRequest, authContext: AuthResult) {
         pumpLogs: pumpLogs.length,
         playLogs: playLogs.length,
         bathLogs: bathLogs.length,
+        drinkLogs: drinkLogs.length,
         measurements: measurements.length,
         medicines: medicines.length,
         medicineLogs: medicineLogs.length,
@@ -177,6 +180,13 @@ async function handleGet(req: NextRequest, authContext: AuthResult) {
         ...b,
         babyName: b.baby ? `${b.baby.firstName} ${b.baby.lastName}` : '',
         caretakerName: b.caretaker?.name || '',
+        baby: undefined,
+        caretaker: undefined
+      })),
+      drinkLogs: drinkLogs.map(d => ({
+        ...d,
+        babyName: d.baby ? `${d.baby.firstName} ${d.baby.lastName}` : '',
+        caretakerName: d.caretaker?.name || '',
         baby: undefined,
         caretaker: undefined
       })),

@@ -66,6 +66,7 @@ const modelsToUpdate = [
   'pumpLog',
   'playLog',
   'bathLog',
+  'drinkLog',
   'measurement',
   'medicine',
   'medicineLog',

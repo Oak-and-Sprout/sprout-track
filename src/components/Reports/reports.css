@@ -175,6 +175,10 @@ html.dark .reports-icon-bath {
   color: #fb923c !important; /* orange-400 */
 }
 
+html.dark .reports-icon-drink {
+  color: #67e8f9 !important; /* cyan-300 */
+}
+
 html.dark .reports-icon-pump {
   color: #c084fc !important; /* purple-400 */
 }

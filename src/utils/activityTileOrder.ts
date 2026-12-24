@@ -6,6 +6,7 @@ export const DEFAULT_ACTIVITY_TILE_ORDER = [
   'sleep',
   'feed',
   'food',
+  'drink',
   'diaper',
   'note',
   'photo',
@@ -51,6 +52,7 @@ export function placeFoodTile(entry: {
 
 /**
  * Append any activity types from the default list that are missing from saved settings.
+ * Food goes after feed and drink after food, so they aren't lost at the end of the row.
  */
 export function mergeMissingActivityTiles(entry: {
   order?: string[];
@@ -75,6 +77,11 @@ export function mergeMissingActivityTiles(entry: {
     const placed = placeFoodTile({ order, visible });
     order = placed.order;
     visible = placed.visible;
+  }
+
+  if (missing.includes('drink')) {
+    order.splice(order.indexOf('food') + 1, 0, 'drink');
+    if (!visible.includes('drink')) visible.push('drink');
   }
 
   const stillMissing = DEFAULT_ACTIVITY_TILE_ORDER.filter((activity) => !order.includes(activity));

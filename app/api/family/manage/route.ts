@@ -32,7 +32,7 @@ async function getHandler(req: NextRequest): Promise<NextResponse<ApiResponse<Fa
     const logModels = [
       prisma.sleepLog, prisma.feedLog, prisma.diaperLog, prisma.moodLog,
       prisma.note, prisma.bathLog, prisma.pumpLog, prisma.playLog,
-      prisma.medicineLog, prisma.measurement,
+      prisma.medicineLog, prisma.measurement, prisma.drinkLog,
     ] as const;
 
     const lastEntryPromises = familyIds.map(async (familyId) => {
