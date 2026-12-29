@@ -65,6 +65,10 @@
 - The in-app Update button keeps working while a guardian 1.0.0 is still running, instead of disappearing until guardian is restarted
 - `ST_APP_HOST` is now checked at startup and in the setup script: `[::1]` no longer crash-loops guardian, and loopback spellings such as `LOCALHOST`, `127.0.0.2` or `0.0.0.0` no longer switch a same-machine install into remote mode
 
+#### Security
+
+- Fixed the first-run "restore a backup" endpoints staying open after setup: any logged-in caretaker could restore over or migrate the database. They now work only on a fresh instance (or for a system administrator), and never in SaaS mode or with a setup invitation - Reported by **Efe Çam** ([the-arma-of-owl](https://github.com/the-arma-of-owl))
+
 ### Upgrade notes
 
 - **st-guardian `/status` and `/uptime` swapped:** anything polling guardian's old paths (uptime monitors, dashboards, scripts) needs updating. JSON that used to come from `/status` is now at `/uptime`, and the page that used to be at `/uptime` is now at `/status`.
