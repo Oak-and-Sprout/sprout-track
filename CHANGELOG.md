@@ -1,5 +1,62 @@
 # Sprout Track Changelog
 
+## v1.6.9 - Week start setting, Chinese and British English, Webhook batch imports
+
+### Changes
+
+#### Calendar & Reports
+
+- Added a "Week Starts On" setting (Sunday or Monday) under Date & Time Format; the calendar, the date picker and the weekly bath charts follow it - Thank you **philzx**, and thanks for the suggestion **herzogmedia**!
+
+#### Growth Charts (Thank you **gcerretani**!)
+
+- The age axis now uses evenly spaced, whole-month ticks
+- CDC length charts mark the switch from lying length to standing height at 24 months with a line and a short note, on the growth chart and the monthly report card
+
+#### Full Log
+
+- Search now matches the text shown in each row in your language, not just the English activity names - Thank you **philzx**, and thanks for the heads up **alberaj**!
+- Search no longer matches a row just because of its date or time (e.g. "30" or "pm")
+- CSV/XLSX export now lists every food in a multi-food meal with its amount and unit, and the CSV opens in Excel with accents and emoji intact - Thank you **philzx**!
+- Fixed the page count when the Play filter is on
+
+#### Medicine
+
+- Fixed changing the medicine or supplement when editing a log entry not being saved - Thank you **Boisti13**!
+
+#### Languages
+
+- Added British English - Thank you **TomGrozev**!
+- Added Simplified and Traditional Chinese - Thank you **winguse**!
+- Sprout Track now speaks fifteen languages
+
+#### Webhook API (Thanks for the suggestions **ngoc-minh-do**!)
+
+- Added `POST /babies/:babyId/activities/batch` for bulk imports: up to 100 completed activities per request, each succeeding or failing on its own
+- Added an optional `externalId` on activity writes, so sending the same record again returns the existing entry instead of creating a duplicate
+- `GET /babies/:babyId/activities` can now page through full history with `until`, `order` and `cursor`; responses include `hasMore` and `nextCursor`
+- The reference endpoint now returns `doseMinTime` for medicines and supplements (`DD:HH:MM`, or `null` when no minimum interval is set), so integrations can work out when the next dose is allowed - Thank you **Boisti13**!
+- Read, write and batch rate limits are now set by the system administrator under Webhook API in the Family Manager's App Configuration
+
+#### st-guardian 1.1.0
+
+- Added remote mode: set `ST_APP_HOST` to run guardian on a different machine than the app, so outages of the app server itself show up in the uptime history
+- **Breaking:** `/status` and `/uptime` have swapped. `/status` is now the status page (HTML) and `/uptime` is the JSON summary
+- Stopping or restarting guardian no longer stops the app
+- Status page fixes: days follow the viewer's timezone, a single failed health check counts as one interval of downtime instead of 0s, and a window with any downtime never rounds up to 100%
+- The in-app Update button keeps working while a guardian 1.0.0 is still running, instead of disappearing until guardian is restarted
+- `ST_APP_HOST` is now checked at startup and in the setup script: `[::1]` no longer crash-loops guardian, and loopback spellings such as `LOCALHOST`, `127.0.0.2` or `0.0.0.0` no longer switch a same-machine install into remote mode
+
+#### Security
+
+- Fixed the first-run "restore a backup" endpoints staying open after setup: any logged-in caretaker could restore over or migrate the database. They now work only on a fresh instance (or for a system administrator), and never in SaaS mode or with a setup invitation - Reported by **Efe Çam** ([the-arma-of-owl](https://github.com/the-arma-of-owl))
+
+### Upgrade notes
+
+- **st-guardian `/status` and `/uptime` swapped:** anything polling guardian's old paths (uptime monitors, dashboards, scripts) needs updating. JSON that used to come from `/status` is now at `/uptime`, and the page that used to be at `/uptime` is now at `/status`.
+- **Webhook rate limits:** `HOOKS_RATE_LIMIT_READS_PER_MINUTE` and `HOOKS_RATE_LIMIT_WRITES_PER_MINUTE` are no longer read. If you raised them in 1.6.8, set the limits again in the Family Manager's App Configuration.
+- **Week start:** existing families keep Sunday as the first day of the week. The weekly bath charts previously always started on Monday, so they now start on Sunday until you change the setting.
+
 ## v1.6.8 - Multi-food amounts, Nursery Mode timers, Huckleberry import
 
 ### Changes
@@ -56,22 +113,8 @@
 - The startup conversion of legacy solid-food entries now skips entries that match an existing food entry (same baby, time and food), so it no longer creates duplicates
 - Fixed the `TZ` set in compose being ignored in favor of the saved `/app/env/.env` - Thanks for the heads up **ngoc-minh-do**!
 
-#### st-guardian 1.1.0
-
-- Added remote mode: set `ST_APP_HOST` to run guardian on a different machine than the app, so outages of the app server itself show up in the uptime history
-- **Breaking:** `/status` and `/uptime` have swapped. `/status` is now the status page (HTML) and `/uptime` is the JSON summary
-- Stopping or restarting guardian no longer stops the app
-- Status page fixes: days follow the viewer's timezone, a single failed health check counts as one interval of downtime instead of 0s, and a window with any downtime never rounds up to 100%
-- The in-app Update button keeps working while a guardian 1.0.0 is still running, instead of disappearing until guardian is restarted
-- `ST_APP_HOST` is now checked at startup and in the setup script: `[::1]` no longer crash-loops guardian, and loopback spellings such as `LOCALHOST`, `127.0.0.2` or `0.0.0.0` no longer switch a same-machine install into remote mode
-
-#### Security
-
-- Fixed the first-run "restore a backup" endpoints staying open after setup: any logged-in caretaker could restore over or migrate the database. They now work only on a fresh instance (or for a system administrator), and never in SaaS mode or with a setup invitation - Reported by **Efe Çam** ([the-arma-of-owl](https://github.com/the-arma-of-owl))
-
 ### Upgrade notes
 
-- **st-guardian `/status` and `/uptime` swapped:** anything polling guardian's old paths (uptime monitors, dashboards, scripts) needs updating. JSON that used to come from `/status` is now at `/uptime`, and the page that used to be at `/uptime` is now at `/status`.
 - **Docker `TZ`:** the container's `TZ` now always overrides `/app/env/.env`. The image defaults to `UTC`, so if you set a timezone by editing `/app/env/.env`, set `TZ` in your compose file instead.
 - **Webhook SOLIDS feeds** are now stored as food entries, so they no longer send feed notifications. They only reset the feed timer if the baby's feed timer settings include food.
 
