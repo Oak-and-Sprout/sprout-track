@@ -23,7 +23,7 @@ import { diaper } from '@lucide/lab';
 import { useFamily } from '@/src/context/family';
 import { useLocalization } from '@/src/context/localization';
 import { useTimezone } from '@/app/context/timezone';
-import { countBreastFeedSessions } from '@/src/utils/feedSessionUtils';
+import { countBreastFeedSessions, breastSessionIds, isLinkedBottleTopUp } from '@/src/utils/feedSessionUtils';
 import { BabyAllergenResponse, FoodProgressResponse } from '@/app/api/types';
 import { mergeAllergens, ALLERGEN_TYPE_LABELS } from '@/src/utils/foodLogUtils';
 
@@ -427,8 +427,11 @@ export const BabyQuickStats: React.FC<BabyQuickStatsProps> = ({
       });
 
       // Count feedings — a left+right nursing session is two rows but one feed
+      // A bottle top-up linked to a nursing session is part of that feed (#261)
+      const linkedIds = breastSessionIds(dayActivities as any);
       const feedingsForDay = dayActivities.filter(a =>
-        ('type' in a && (a.type === 'BOTTLE' || a.type === 'SOLIDS'))
+        ('type' in a && (a.type === 'BOTTLE' || a.type === 'SOLIDS')) &&
+        !isLinkedBottleTopUp(a as any, linkedIds)
       ).length + countBreastFeedSessions(
         dayActivities.filter(a => 'type' in a && a.type === 'BREAST') as any
       );

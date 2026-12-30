@@ -165,6 +165,28 @@ export function breastFeedDisplayTime(row: {
 }
 
 /**
+ * Session ids carried by at least one BREAST row. A BOTTLE row whose sessionId
+ * is in this set is a top-up linked to that nursing session (issue #261), so
+ * counting surfaces count it as part of the session, not as its own feed.
+ * Bottles that share an id with no breast row stay separate feeds.
+ */
+export function breastSessionIds(feeds: Array<{ type?: string; sessionId?: string | null }>): Set<string> {
+  const ids = new Set<string>();
+  for (const feed of feeds) {
+    if (feed.type === 'BREAST' && feed.sessionId) ids.add(feed.sessionId);
+  }
+  return ids;
+}
+
+/** True when a BOTTLE row is a top-up linked to a nursing session in `ids`. */
+export function isLinkedBottleTopUp(
+  feed: { type?: string; sessionId?: string | null },
+  ids: Set<string>
+): boolean {
+  return feed.type === 'BOTTLE' && !!feed.sessionId && ids.has(feed.sessionId);
+}
+
+/**
  * Number of nursing sessions represented by the given feed logs
  * (linked or paired rows count once; non-BREAST rows are ignored).
  */

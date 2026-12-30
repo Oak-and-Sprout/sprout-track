@@ -13,7 +13,7 @@ import {
   LocationStat,
   MedicineStat,
 } from './reports.types';
-import { countBreastFeedSessions, BreastFeedLike } from '@/src/utils/feedSessionUtils';
+import { countBreastFeedSessions, BreastFeedLike, breastSessionIds, isLinkedBottleTopUp } from '@/src/utils/feedSessionUtils';
 import SleepStatsSection from './SleepStatsSection';
 import FeedingStatsSection from './FeedingStatsSection';
 import DiaperStatsSection from './DiaperStatsSection';
@@ -254,6 +254,9 @@ const StatsTab: React.FC<StatsTabProps> = ({
       tempDate.setDate(tempDate.getDate() + 1);
     }
 
+    // A bottle top-up linked to a nursing session is part of that feed (#261)
+    const linkedIds = breastSessionIds(activities as any);
+
     activities.forEach((activity) => {
       // Play/Activity - check BEFORE sleep since both have duration, startTime, type
       if ('activities' in activity && 'type' in activity && PLAY_TYPES.includes((activity as any).type)) {
@@ -335,7 +338,7 @@ const StatsTab: React.FC<StatsTabProps> = ({
 
         if (activityType === 'BOTTLE' || activityType === 'BREAST' || activityType === 'SOLIDS') {
           // BREAST rows are counted per session after the loop
-          if (activityType !== 'BREAST') totalFeeds++;
+          if (activityType !== 'BREAST' && !isLinkedBottleTopUp(activity as any, linkedIds)) totalFeeds++;
 
           if (activityType === 'BOTTLE') {
             bottleFeedCount++;
