@@ -4,6 +4,7 @@ import { withApiKeyAuth, ApiKeyContext, validateBabyAccess } from '../../../auth
 import { checkRateLimit } from '../../../rate-limiter';
 import { hookSuccess, hookError } from '../../../response';
 import { groupBreastFeedSessions, SESSION_TOLERANCE_MS } from '@/src/utils/feedSessionUtils';
+import { nextDose } from '../../../dose-min-time';
 
 function minutesAgo(date: Date): number {
   return Math.floor((Date.now() - date.getTime()) / 60000);
@@ -191,6 +192,29 @@ async function handleGet(req: NextRequest, ctx: ApiKeyContext, routeContext: any
     } : null,
   };
 
+  // Next allowed dose per medicine (not supplements, like the Active Doses tab) that has an interval and has been given to this baby
+  const intervalMedicines = await prisma.medicine.findMany({
+    where: { familyId: ctx.familyId, deletedAt: null, isSupplement: false, doseMinTime: { not: null } },
+    select: { id: true, name: true, doseMinTime: true },
+  });
+  const lastDoses = intervalMedicines.length ? await prisma.medicineLog.groupBy({
+    by: ['medicineId'],
+    where: { babyId, deletedAt: null, medicineId: { in: intervalMedicines.map(m => m.id) } },
+    _max: { time: true },
+  }) : [];
+  const now = new Date();
+  const nextDoses = intervalMedicines.flatMap((medicine) => {
+    const lastDoseTime = lastDoses.find(d => d.medicineId === medicine.id)?._max.time;
+    const next = lastDoseTime ? nextDose(medicine.doseMinTime, lastDoseTime, now) : null;
+    return next && lastDoseTime ? [{
+      medicineId: medicine.id,
+      medicineName: medicine.name,
+      lastDoseTime: lastDoseTime.toISOString(),
+      nextDoseAllowedAt: next.nextDoseAllowedAt.toISOString(),
+      minutesRemaining: next.minutesRemaining,
+    }] : [];
+  });
+
   // Live breastfeed timer state (fold in time accruing on the active side)
   const activeFeedElapsed = activeBreastFeed && activeBreastFeed.currentSideStartTime && !activeBreastFeed.isPaused
     ? Math.floor((Date.now() - activeBreastFeed.currentSideStartTime.getTime()) / 1000)
@@ -203,6 +227,7 @@ async function handleGet(req: NextRequest, ctx: ApiKeyContext, routeContext: any
       ageInDays,
     },
     lastActivities,
+    nextDoses,
     activeFeed: activeBreastFeed ? {
       sessionStartTime: activeBreastFeed.sessionStartTime.toISOString(),
       minutesAgo: minutesAgo(activeBreastFeed.sessionStartTime),

@@ -11,6 +11,7 @@ import { formatDateTimeDisplay } from '@/src/utils/dateFormat';
 import { useLocalization } from '@/src/context/localization';
 import { useUnit } from '@/src/hooks/useUnit';
 import { formatAmount } from '@/src/utils/formatAmount';
+import { nextDose } from '@/app/api/hooks/v1/dose-min-time';
 
 // Contact interface
 interface Contact {
@@ -55,7 +56,7 @@ interface TodaySupplement {
 const ActiveDosesTab: React.FC<ActiveDosesTabProps> = ({ babyId, refreshData, onGiveMedicine, onGiveSupplement, refreshTrigger }) => {
   const { t } = useLocalization();
   const { unitSymbol } = useUnit();
-  const { formatDate, calculateDurationMinutes, dateFormat, timeFormat } = useTimezone();
+  const { formatDate, dateFormat, timeFormat } = useTimezone();
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [activeDoses, setActiveDoses] = useState<ActiveDose[]>([]);
@@ -109,101 +110,11 @@ const ActiveDosesTab: React.FC<ActiveDosesTabProps> = ({ babyId, refreshData, on
       const medicine = latestLog.medicine;
       
       // Calculate if it's safe to give another dose
-      let isSafe = true;
-      let nextDoseTime = "";
-      let minutesRemaining = 0;
-      let doseMinTime = "00:00:30"; // Default to 30 minutes if not specified
-      
-      if (medicine.doseMinTime) {
-        doseMinTime = medicine.doseMinTime;
-        
-        // Validate doseMinTime format (DD:HH:MM)
-        const timeRegex = /^([0-9]{1,2}):([0-1][0-9]|2[0-3]):([0-5][0-9])$/;
-        if (timeRegex.test(medicine.doseMinTime)) {
-          const [days, hours, minutes] = medicine.doseMinTime.split(':').map(Number);
-          const minTimeMs = ((days * 24 * 60) + (hours * 60) + minutes) * 60 * 1000;
-          const lastDoseTime = new Date(latestLog.time).getTime();
-          
-          try {
-            // Log the parsed values for debugging
-            console.log(`Medicine: ${medicine.name}, Days: ${days}, Hours: ${hours}, Minutes: ${minutes}`);
-            console.log(`Min time in ms: ${minTimeMs}, which is ${minTimeMs / (1000 * 60 * 60 * 24)} days`);
-            
-            const safeTime = new Date(lastDoseTime + minTimeMs);
-            
-            // Log the calculated times for debugging
-            console.log(`Last dose: ${new Date(lastDoseTime).toISOString()}`);
-            console.log(`Safe time: ${safeTime.toISOString()}`);
-            console.log(`Current time: ${now.toISOString()}`);
-            
-            // Check if the date is valid before calling toISOString()
-            if (!isNaN(safeTime.getTime())) {
-              nextDoseTime = safeTime.toISOString();
-              
-              // Calculate minutes remaining regardless of whether it's safe or not
-              minutesRemaining = calculateDurationMinutes(now.toISOString(), safeTime.toISOString());
-              // Ensure minutes remaining is never negative
-              minutesRemaining = Math.max(0, minutesRemaining);
-              console.log(`Minutes remaining: ${minutesRemaining}`);
-              
-              // Compare timestamps to determine if it's safe
-              isSafe = safeTime.getTime() <= now.getTime();
-              console.log(`Is safe: ${isSafe}, safeTime <= now: ${safeTime <= now}, safeTime.getTime() <= now.getTime(): ${safeTime.getTime() <= now.getTime()}`);
-            } else {
-              console.warn(`Invalid date calculation for medicine ${medicine.name}`);
-              isSafe = true; // Default to safe if we can't calculate
-            }
-          } catch (error) {
-            console.error(`Error calculating next dose time for ${medicine.name}:`, error);
-            isSafe = true; // Default to safe if there's an error
-          }
-        } else {
-          // Try the old HH:MM format for backward compatibility
-          const oldTimeRegex = /^([0-1][0-9]|2[0-3]):([0-5][0-9])$/;
-          if (oldTimeRegex.test(medicine.doseMinTime)) {
-            const [hours, minutes] = medicine.doseMinTime.split(':').map(Number);
-            const minTimeMs = (hours * 60 + minutes) * 60 * 1000;
-            const lastDoseTime = new Date(latestLog.time).getTime();
-            
-            try {
-              // Log the parsed values for debugging
-              console.log(`Medicine: ${medicine.name}, Hours: ${hours}, Minutes: ${minutes}`);
-              console.log(`Min time in ms: ${minTimeMs}, which is ${minTimeMs / (1000 * 60 * 60)} hours`);
-              
-              const safeTime = new Date(lastDoseTime + minTimeMs);
-              
-              // Log the calculated times for debugging
-              console.log(`Last dose: ${new Date(lastDoseTime).toISOString()}`);
-              console.log(`Safe time: ${safeTime.toISOString()}`);
-              console.log(`Current time: ${now.toISOString()}`);
-              
-              // Check if the date is valid before calling toISOString()
-              if (!isNaN(safeTime.getTime())) {
-                nextDoseTime = safeTime.toISOString();
-                
-                // Calculate minutes remaining regardless of whether it's safe or not
-                minutesRemaining = calculateDurationMinutes(now.toISOString(), safeTime.toISOString());
-                // Ensure minutes remaining is never negative
-                minutesRemaining = Math.max(0, minutesRemaining);
-                console.log(`Minutes remaining: ${minutesRemaining}`);
-                
-                // Compare timestamps to determine if it's safe
-                isSafe = safeTime.getTime() <= now.getTime();
-                console.log(`Is safe: ${isSafe}, safeTime <= now: ${safeTime <= now}, safeTime.getTime() <= now.getTime(): ${safeTime.getTime() <= now.getTime()}`);
-              } else {
-                console.warn(`Invalid date calculation for medicine ${medicine.name}`);
-                isSafe = true; // Default to safe if we can't calculate
-              }
-            } catch (error) {
-              console.error(`Error calculating next dose time for ${medicine.name}:`, error);
-              isSafe = true; // Default to safe if there's an error
-            }
-          } else {
-            console.warn(`Invalid doseMinTime format for medicine ${medicine.name}: ${medicine.doseMinTime}`);
-            isSafe = true; // Default to safe if format is invalid
-          }
-        }
-      }
+      const doseMinTime = medicine.doseMinTime || "00:00:30"; // Display default when not specified
+      const next = nextDose(medicine.doseMinTime, new Date(latestLog.time), now);
+      const isSafe = !next || next.minutesRemaining === 0;
+      const nextDoseTime = next ? next.nextDoseAllowedAt.toISOString() : "";
+      const minutesRemaining = next ? next.minutesRemaining : 0;
       
       // Calculate total amount given in last 24 hours
       const logsIn24Hours = medicineGroup.filter(log => 
@@ -252,7 +163,7 @@ const ActiveDosesTab: React.FC<ActiveDosesTabProps> = ({ babyId, refreshData, on
     });
     
     return doses;
-  }, [calculateDurationMinutes]);
+  }, []);
   
   // Process today's supplement logs
   const createTodaySupplements = useCallback((logs: MedicineLogWithDetails[] | null): TodaySupplement[] => {
