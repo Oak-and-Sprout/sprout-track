@@ -63,6 +63,7 @@ vi.mock('@/src/lib/notifications/activityHook', () => ({
 }));
 
 import { GET, POST } from '../app/api/hooks/v1/babies/[babyId]/activities/route';
+import { resetTimerNotificationState } from '@/src/lib/notifications/activityHook';
 
 const routeContext = {
   params: Promise.resolve({ babyId: 'baby-1' }),
@@ -212,6 +213,26 @@ describe('hooks activities POST route', () => {
 
       expect(response.status).toBe(200);
       expect(payload.success).toBe(true);
+      expect(resetTimerNotificationState).toHaveBeenCalledWith('baby-1', 'pump');
+    });
+
+    it('ends a pump session', async () => {
+      mocks.prisma.pumpLog.findFirst.mockResolvedValue({ id: 'pump-1', startTime: new Date(Date.now() - 20 * 60 * 1000) });
+      mocks.prisma.pumpLog.update.mockResolvedValue({ id: 'pump-1', startTime: new Date('2026-07-20T10:00:00Z') });
+
+      const response = await POST(postRequest({ type: 'pump', action: 'end', totalAmount: 4, unitAbbr: 'OZ' }) as any, routeContext);
+
+      expect(response.status).toBe(200);
+      expect(resetTimerNotificationState).toHaveBeenCalledWith('baby-1', 'pump');
+    });
+
+    it('logs a pump session', async () => {
+      mocks.prisma.pumpLog.create.mockResolvedValue({ id: 'pump-1', startTime: new Date('2026-07-20T10:00:00Z') });
+
+      const response = await POST(postRequest({ type: 'pump', action: 'log', duration: 15, totalAmount: 4, unitAbbr: 'OZ' }) as any, routeContext);
+
+      expect(response.status).toBe(200);
+      expect(resetTimerNotificationState).toHaveBeenCalledWith('baby-1', 'pump');
     });
 
     it('creates a bath activity', async () => {

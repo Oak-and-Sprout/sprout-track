@@ -4,7 +4,7 @@ import { ApiResponse, PumpLogCreate, PumpLogResponse } from '../types';
 import { withAuthContext, AuthResult } from '../utils/auth';
 import { toUTC, formatForResponse, calculateDurationMinutes } from '../utils/timezone';
 import { checkWritePermission } from '../utils/writeProtection';
-import { notifyActivityCreated } from '@/src/lib/notifications/activityHook';
+import { notifyActivityCreated, resetTimerNotificationState } from '@/src/lib/notifications/activityHook';
 import {
   autoPumpFeedNotes,
   AUTO_PUMP_FEED_PREFIX,
@@ -127,6 +127,7 @@ async function handlePost(req: NextRequest, authContext: AuthResult) {
 
     // Notify subscribers about activity creation (non-blocking)
     notifyActivityCreated(pumpLog.babyId, 'pump', { accountId: authContext.accountId, caretakerId: authContext.caretakerId }, { totalAmount, unitAbbr }).catch(console.error);
+    resetTimerNotificationState(pumpLog.babyId, 'pump').catch(console.error);
 
     return NextResponse.json<ApiResponse<PumpLogResponse>>({
       success: true,

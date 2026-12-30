@@ -455,6 +455,44 @@ export default function NotificationSplashModal({
                     )}
                   </div>
 
+                  {/* Pump Timer Expired */}
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <Label className="text-sm">{t('Pump Timer Expired')}</Label>
+                      <Switch
+                        checked={getPreference(baby.id, NotificationEventType.PUMP_TIMER_EXPIRED).enabled}
+                        onCheckedChange={(checked) =>
+                          handlePreferenceUpdate(baby.id, NotificationEventType.PUMP_TIMER_EXPIRED, { enabled: checked })
+                        }
+                        disabled={savingPreference === `${baby.id}-${NotificationEventType.PUMP_TIMER_EXPIRED}`}
+                      />
+                    </div>
+                    {getPreference(baby.id, NotificationEventType.PUMP_TIMER_EXPIRED).enabled && (
+                      <Select
+                        value={
+                          getPreference(baby.id, NotificationEventType.PUMP_TIMER_EXPIRED).timerIntervalMinutes?.toString() || 'null'
+                        }
+                        onValueChange={(value) =>
+                          handlePreferenceUpdate(baby.id, NotificationEventType.PUMP_TIMER_EXPIRED, {
+                            timerIntervalMinutes: value === 'null' ? null : parseInt(value),
+                          })
+                        }
+                        disabled={savingPreference === `${baby.id}-${NotificationEventType.PUMP_TIMER_EXPIRED}`}
+                      >
+                        <SelectTrigger className="w-full">
+                          <SelectValue placeholder={t('Repeat Interval')} />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="null">{t('Once per expiration')}</SelectItem>
+                          <SelectItem value="15">{t('Every 15 minutes')}</SelectItem>
+                          <SelectItem value="30">{t('Every 30 minutes')}</SelectItem>
+                          <SelectItem value="60">{t('Every hour')}</SelectItem>
+                          <SelectItem value="120">{t('Every 2 hours')}</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    )}
+                  </div>
+
                   {/* Medicine Timer Expired */}
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
