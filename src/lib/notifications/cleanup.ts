@@ -1,5 +1,6 @@
 import prisma from '../../../app/api/db';
 import { isNotificationsEnabled, getNotificationConfig } from './config';
+import { notificationDebug } from './debugLog';
 
 /**
  * Cleanup failed push subscriptions
@@ -9,11 +10,11 @@ import { isNotificationsEnabled, getNotificationConfig } from './config';
 export async function cleanupFailedSubscriptions(): Promise<number> {
   // Check if notifications are enabled
   if (!(await isNotificationsEnabled())) {
-    console.log('[Cleanup] Notifications disabled, skipping subscription cleanup');
+    notificationDebug('[Cleanup] Notifications disabled, skipping subscription cleanup');
     return 0; // No-op if disabled
   }
 
-  console.log('[Cleanup] Starting failed subscription cleanup...');
+  notificationDebug('[Cleanup] Starting failed subscription cleanup...');
   try {
     // First, count how many will be deleted
     const countToDelete = await prisma.pushSubscription.count({
@@ -25,7 +26,7 @@ export async function cleanupFailedSubscriptions(): Promise<number> {
     });
 
     if (countToDelete === 0) {
-      console.log('[Cleanup] No failed subscriptions to clean up (failureCount >= 5)');
+      notificationDebug('[Cleanup] No failed subscriptions to clean up (failureCount >= 5)');
       return 0;
     }
 
@@ -62,15 +63,15 @@ export async function cleanupOldNotificationLogs(
 ): Promise<number> {
   // Check if notifications are enabled
   if (!(await isNotificationsEnabled())) {
-    console.log('[Cleanup] Notifications disabled, skipping log cleanup');
+    notificationDebug('[Cleanup] Notifications disabled, skipping log cleanup');
     return 0; // No-op if disabled
   }
 
-  console.log(`[Cleanup] Starting old notification log cleanup (retention: ${retentionDays} days)...`);
+  notificationDebug(`[Cleanup] Starting old notification log cleanup (retention: ${retentionDays} days)...`);
   try {
     const cutoffDate = new Date();
     cutoffDate.setDate(cutoffDate.getDate() - retentionDays);
-    console.log(`[Cleanup] Deleting logs older than ${cutoffDate.toISOString()}`);
+    notificationDebug(`[Cleanup] Deleting logs older than ${cutoffDate.toISOString()}`);
 
     // First, count how many will be deleted
     const countToDelete = await prisma.notificationLog.count({
@@ -82,7 +83,7 @@ export async function cleanupOldNotificationLogs(
     });
 
     if (countToDelete === 0) {
-      console.log(`[Cleanup] No old notification logs to clean up (older than ${retentionDays} days)`);
+      notificationDebug(`[Cleanup] No old notification logs to clean up (older than ${retentionDays} days)`);
       return 0;
     }
 
@@ -123,14 +124,14 @@ export interface CleanupResult {
 export async function runCleanup(): Promise<CleanupResult> {
   // Check if notifications are enabled
   if (!(await isNotificationsEnabled())) {
-    console.log('[Cleanup] Notifications disabled, skipping cleanup');
+    notificationDebug('[Cleanup] Notifications disabled, skipping cleanup');
     return {
       subscriptionsCleaned: 0,
       logsCleaned: 0,
     };
   }
 
-  console.log('[Cleanup] Starting cleanup operations...');
+  notificationDebug('[Cleanup] Starting cleanup operations...');
   const startTime = Date.now();
 
   try {
@@ -141,7 +142,7 @@ export async function runCleanup(): Promise<CleanupResult> {
     // Validate range
     retentionDays = Math.max(1, Math.min(365, retentionDays));
 
-    console.log(`[Cleanup] Using log retention period: ${retentionDays} days`);
+    notificationDebug(`[Cleanup] Using log retention period: ${retentionDays} days`);
 
     // Run cleanup operations
     const [subscriptionsCleaned, logsCleaned] = await Promise.all([
@@ -150,7 +151,12 @@ export async function runCleanup(): Promise<CleanupResult> {
     ]);
 
     const duration = Date.now() - startTime;
-    console.log(`[Cleanup] Cleanup completed in ${duration}ms: ${subscriptionsCleaned} subscription(s) cleaned, ${logsCleaned} log(s) cleaned`);
+    const summary = `[Cleanup] Cleanup completed in ${duration}ms: ${subscriptionsCleaned} subscription(s) cleaned, ${logsCleaned} log(s) cleaned`;
+    if (subscriptionsCleaned + logsCleaned > 0) {
+      console.log(summary);
+    } else {
+      notificationDebug(summary);
+    }
 
     return {
       subscriptionsCleaned,
