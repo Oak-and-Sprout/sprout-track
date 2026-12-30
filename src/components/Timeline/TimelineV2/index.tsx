@@ -33,7 +33,7 @@ const TimelineV2 = ({ babyId, refreshTrigger, initialDate, feedTimerTypes, onLat
   const [selectedActivity, setSelectedActivity] = useState<ActivityType | null>(null);
   const [selectedPhoto, setSelectedPhoto] = useState<PhotoResponse | null>(null);
   const [activeFilter, setActiveFilter] = useState<FilterType>(null);
-  const [editModalType, setEditModalType] = useState<'sleep' | 'feed' | 'diaper' | 'medicine' | 'note' | 'bath' | 'pump' | 'breast-milk-adjustment' | 'milestone' | 'measurement' | 'play' | 'vaccine' | 'food' | 'photo' | null>(null);
+  const [editModalType, setEditModalType] = useState<'sleep' | 'feed' | 'diaper' | 'medicine' | 'note' | 'bath' | 'pump' | 'breast-milk-adjustment' | 'milestone' | 'measurement' | 'play' | 'vaccine' | 'food' | 'food-duplicate' | 'photo' | null>(null);
   const [selectedDate, setSelectedDate] = useState<Date>(() => initialDate ?? new Date());
   const [isHeatmapVisible, setIsHeatmapVisible] = useState<boolean>(false);
 
@@ -416,6 +416,11 @@ const TimelineV2 = ({ babyId, refreshTrigger, initialDate, feedTimerTypes, onLat
     setEditModalType(type);
   };
 
+  const handleDuplicate = (activity: ActivityType) => {
+    setSelectedActivity(activity);
+    setEditModalType('food-duplicate');
+  };
+
   // Resolve a timeline thumbnail click to its full PhotoResponse for the detail drawer
   const handlePhotoClick = useCallback(async (photoId: string) => {
     if (!babyId) return;
@@ -484,6 +489,7 @@ const TimelineV2 = ({ babyId, refreshTrigger, initialDate, feedTimerTypes, onLat
         onClose={() => setSelectedActivity(null)}
         onDelete={handleDelete}
         onEdit={handleEdit}
+        onDuplicate={handleDuplicate}
         onPhotoClick={handlePhotoClick}
       />
 
@@ -624,14 +630,15 @@ const TimelineV2 = ({ babyId, refreshTrigger, initialDate, feedTimerTypes, onLat
             onSuccess={handleFormSuccess}
           />
           <FoodForm
-            isOpen={editModalType === 'food'}
+            isOpen={editModalType === 'food' || editModalType === 'food-duplicate'}
             onClose={() => {
               setEditModalType(null);
               setSelectedActivity(null);
             }}
             babyId={selectedActivity.babyId}
             initialTime={'time' in selectedActivity && selectedActivity.time ? String(selectedActivity.time) : getActivityTime(selectedActivity)}
-            activity={'foodId' in selectedActivity ? (selectedActivity as unknown as FoodLogResponse) : undefined}
+            activity={editModalType !== 'food-duplicate' && 'foodId' in selectedActivity ? (selectedActivity as unknown as FoodLogResponse) : undefined}
+            duplicateFrom={editModalType === 'food-duplicate' ? (selectedActivity as unknown as FoodLogResponse) : undefined}
             onSuccess={handleFormSuccess}
           />
           <PhotoForm

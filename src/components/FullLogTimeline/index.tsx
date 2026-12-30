@@ -45,7 +45,7 @@ const FullLogTimeline: React.FC<FullLogTimelineProps> = ({
   const [settings, setSettings] = useState<Settings | null>(null);
   const [selectedActivity, setSelectedActivity] = useState<ActivityType | null>(null);
   const [activeFilter, setActiveFilter] = useState<FilterType>(null);
-  const [editModalType, setEditModalType] = useState<'sleep' | 'feed' | 'diaper' | 'note' | 'bath' | 'pump' | 'breast-milk-adjustment' | 'milestone' | 'measurement' | 'medicine' | 'play' | 'vaccine' | 'food' | null>(null);
+  const [editModalType, setEditModalType] = useState<'sleep' | 'feed' | 'diaper' | 'note' | 'bath' | 'pump' | 'breast-milk-adjustment' | 'milestone' | 'measurement' | 'medicine' | 'play' | 'vaccine' | 'food' | 'food-duplicate' | null>(null);
   const [itemsPerPage, setItemsPerPage] = useState(20);
   const [currentPage, setCurrentPage] = useState(1);
   const [isLoading, setIsLoading] = useState(false);
@@ -178,6 +178,11 @@ const FullLogTimeline: React.FC<FullLogTimelineProps> = ({
     setEditModalType(type);
   };
 
+  const handleDuplicate = (activity: ActivityType) => {
+    setSelectedActivity(activity);
+    setEditModalType('food-duplicate');
+  };
+
   // Handle page change
   const handlePageChange = (page: number) => {
     setCurrentPage(page);
@@ -243,6 +248,7 @@ const FullLogTimeline: React.FC<FullLogTimelineProps> = ({
         onClose={() => setSelectedActivity(null)}
         onDelete={handleDelete}
         onEdit={handleEdit}
+        onDuplicate={handleDuplicate}
       />
 
       {/* Edit Forms */}
@@ -427,14 +433,15 @@ const FullLogTimeline: React.FC<FullLogTimelineProps> = ({
             }}
           />
           <FoodForm
-            isOpen={editModalType === 'food'}
+            isOpen={editModalType === 'food' || editModalType === 'food-duplicate'}
             onClose={() => {
               setEditModalType(null);
               setSelectedActivity(null);
             }}
             babyId={selectedActivity.babyId}
             initialTime={'time' in selectedActivity && selectedActivity.time ? String(selectedActivity.time) : getActivityTime(selectedActivity)}
-            activity={'foodId' in selectedActivity ? (selectedActivity as unknown as FoodLogResponse) : undefined}
+            activity={editModalType !== 'food-duplicate' && 'foodId' in selectedActivity ? (selectedActivity as unknown as FoodLogResponse) : undefined}
+            duplicateFrom={editModalType === 'food-duplicate' ? (selectedActivity as unknown as FoodLogResponse) : undefined}
             onSuccess={() => {
               setEditModalType(null);
               setSelectedActivity(null);

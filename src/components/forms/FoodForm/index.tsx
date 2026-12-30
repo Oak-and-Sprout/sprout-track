@@ -40,6 +40,7 @@ const FoodForm: React.FC<FoodFormProps> = ({
   initialTime,
   onSuccess,
   activity,
+  duplicateFrom,
 }) => {
   const { t } = useLocalization();
   const logFormId = useId();
@@ -101,6 +102,7 @@ const FoodForm: React.FC<FoodFormProps> = ({
           onSuccess={handleLogSuccess}
           refreshData={refreshData}
           activity={activity}
+          duplicateFrom={duplicateFrom}
           foods={foods}
           onFoodsUpdated={setFoods}
           formId={logFormId}

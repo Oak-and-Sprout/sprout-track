@@ -4,7 +4,7 @@ import React, { useState, useEffect, useId } from 'react';
 import { LogFoodTabProps } from './food-form.types';
 import { foodTagVariants, foodTagEditButton, foodMealTotal } from './food-form.styles';
 import FoodEntryBox from './FoodEntryBox';
-import { FoodResponse, FoodLogCreate, FoodLogItemInput } from '@/app/api/types';
+import { FoodResponse, FoodLogCreate, FoodLogResponse, FoodLogItemInput } from '@/app/api/types';
 import { DateTimePicker } from '@/src/components/ui/date-time-picker';
 import { Textarea } from '@/src/components/ui/textarea';
 import { Button } from '@/src/components/ui/button';
@@ -45,6 +45,7 @@ import {
   seedMealAmounts,
   mealRowAmount,
   withSingleFoodReaction,
+  duplicateMeal,
   type FoodAmountDraft,
   type FoodEntry,
   type MealFood,
@@ -53,7 +54,8 @@ import {
 /**
  * LogFoodTab Component
  *
- * Tab for logging a new food try or editing an existing food log entry.
+ * Tab for logging a new food try, editing an existing food log entry, or
+ * saving a copy of one (`duplicateFrom`) as a new entry.
  * Foods are composed one at a time in the entry box (#271) and saved as tags
  * above it; tapping a tag loads it back into the box for editing. Enjoyment,
  * notes and photos are meal-level; reactions are per food.
@@ -65,6 +67,7 @@ const LogFoodTab: React.FC<LogFoodTabProps> = ({
   onSuccess,
   refreshData,
   activity,
+  duplicateFrom,
   foods,
   onFoodsUpdated,
   formId,
@@ -77,6 +80,8 @@ const LogFoodTab: React.FC<LogFoodTabProps> = ({
   const notesId = `${uid}-notes`;
   const { toUTCString } = useTimezone();
   const { showToast } = useToast();
+  /** The saved log the form is filled from: the one being edited or copied */
+  const source = activity ?? duplicateFrom;
 
   const [selectedDateTime, setSelectedDateTime] = useState<Date>(() => {
     const d = new Date(activity ? activity.time : initialTime);
@@ -110,7 +115,7 @@ const LogFoodTab: React.FC<LogFoodTabProps> = ({
       .then(response => (response.ok ? response.json() : null))
       .then(data => {
         const defaultSolidsUnit = data?.success && data.data?.defaultSolidsUnit ? data.data.defaultSolidsUnit : 'TBSP';
-        if (!activity?.unitAbbr) {
+        if (!source?.unitAbbr) {
           setEntry(prev => ({ ...prev, unitAbbr: defaultSolidsUnit }));
         }
       })
@@ -136,10 +141,9 @@ const LogFoodTab: React.FC<LogFoodTabProps> = ({
     enjoyment: isValidEnjoyment(item.enjoyment) ? item.enjoyment : null,
   });
 
-  const tagsFromActivity = (): MealFood[] => {
-    if (!activity) return [];
-    if (activity.foodItems && activity.foodItems.length > 0) {
-      return activity.foodItems.map(item => ({
+  const tagsFromLog = (log: FoodLogResponse): MealFood[] => {
+    if (log.foodItems && log.foodItems.length > 0) {
+      return log.foodItems.map(item => ({
         foodId: item.foodId,
         name: item.name || foods.find(f => f.id === item.foodId)?.name || item.foodId,
         commonAllergen: item.commonAllergen === true,
@@ -149,29 +153,29 @@ const LogFoodTab: React.FC<LogFoodTabProps> = ({
         ...itemDetailsFrom(item),
       }));
     }
-    const items = expandFoodItems(activity);
+    const items = expandFoodItems(log);
     if (items.length > 0) {
       return items.map(item => ({
         foodId: item.foodId,
         name:
-          (activity.food?.id === item.foodId ? activity.food.name : undefined) ||
+          (log.food?.id === item.foodId ? log.food.name : undefined) ||
           foods.find(f => f.id === item.foodId)?.name ||
           item.foodId,
-        commonAllergen: activity.food?.id === item.foodId ? activity.food.commonAllergen : false,
+        commonAllergen: log.food?.id === item.foodId ? log.food.commonAllergen : false,
         isNew: false,
         hadReaction: item.hadReaction === true,
         reactionDescription: item.reactionDescription || '',
         ...itemDetailsFrom(item),
       }));
     }
-    if (activity.food) {
+    if (log.food) {
       return [{
-        foodId: activity.food.id,
-        name: activity.food.name,
-        commonAllergen: activity.food.commonAllergen,
+        foodId: log.food.id,
+        name: log.food.name,
+        commonAllergen: log.food.commonAllergen,
         isNew: false,
-        hadReaction: activity.hadReaction === true,
-        reactionDescription: activity.reactionDescription || '',
+        hadReaction: log.hadReaction === true,
+        reactionDescription: log.reactionDescription || '',
         ...itemDetailsFrom({}),
       }];
     }
@@ -186,29 +190,35 @@ const LogFoodTab: React.FC<LogFoodTabProps> = ({
 
   useEffect(() => {
     if (isOpen && !isInitialized) {
-      if (activity) {
+      if (source) {
         // The box starts empty; a single food's row amount moves onto its tag
-        const { meal, shared } = seedMealAmounts(tagsFromActivity(), {
-          amount: activity.amount != null ? activity.amount.toString() : '',
-          unitAbbr: activity.unitAbbr || entry.unitAbbr,
+        const { meal, shared } = seedMealAmounts(tagsFromLog(source), {
+          amount: source.amount != null ? source.amount.toString() : '',
+          unitAbbr: source.unitAbbr || entry.unitAbbr,
         });
-        setSelectedFoods(meal);
+        setSelectedFoods(activity ? meal : duplicateMeal(meal));
         setSharedAmount(shared);
-        if (activity.unitAbbr) {
-          setEntry(prev => ({ ...prev, unitAbbr: activity.unitAbbr as string }));
+        if (source.unitAbbr) {
+          setEntry(prev => ({ ...prev, unitAbbr: source.unitAbbr as string }));
         }
-        setEnjoyment(
-          FOOD_ENJOYMENT_VALUES.includes(activity.enjoyment as FoodEnjoymentValue)
-            ? (activity.enjoyment as FoodEnjoymentValue)
-            : null
-        );
-        // Each tag already carries its own description (tagsFromActivity resolves
-        // it from foodItems, the foods JSON, or the legacy row-level field).
-        setHadReaction(meal.some(tag => tag.hadReaction) || activity.hadReaction === true);
-        setNotes(activity.notes || '');
-        const d = new Date(activity.time);
-        if (!isNaN(d.getTime())) {
-          setSelectedDateTime(d);
+        if (activity) {
+          setEnjoyment(
+            FOOD_ENJOYMENT_VALUES.includes(activity.enjoyment as FoodEnjoymentValue)
+              ? (activity.enjoyment as FoodEnjoymentValue)
+              : null
+          );
+          // Each tag already carries its own description (tagsFromLog resolves
+          // it from foodItems, the foods JSON, or the legacy row-level field).
+          setHadReaction(meal.some(tag => tag.hadReaction) || activity.hadReaction === true);
+          setNotes(activity.notes || '');
+          const d = new Date(activity.time);
+          if (!isNaN(d.getTime())) {
+            setSelectedDateTime(d);
+          }
+        } else {
+          // A copy is a new meal happening now; the original's enjoyment,
+          // reactions, notes and photos stay with it
+          setSelectedDateTime(new Date());
         }
       } else {
         try {
@@ -228,7 +238,7 @@ const LogFoodTab: React.FC<LogFoodTabProps> = ({
       setPendingPhotoFiles([]);
       setRemovedPhotoIds([]);
     }
-  }, [isOpen, activity, initialTime]);
+  }, [isOpen, activity, duplicateFrom, initialTime]);
 
   useEffect(() => {
     setIsInitialized(false);

@@ -80,6 +80,7 @@ export interface TimelineActivityDetailsProps {
   onClose: () => void;
   onDelete: (activity: ActivityType) => void;
   onEdit: (activity: ActivityType, type: 'sleep' | 'feed' | 'diaper' | 'medicine' | 'note' | 'bath' | 'pump' | 'breast-milk-adjustment' | 'milestone' | 'measurement' | 'play' | 'vaccine' | 'food' | 'photo') => void;
+  onDuplicate?: (activity: ActivityType) => void; // Food logs only: open the form with a copy of the entry
   onPhotoClick?: (photoId: string) => void; // Handler for tapping an attached photo thumbnail
 }
 

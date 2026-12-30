@@ -11,6 +11,7 @@ import {
   seedMealAmounts,
   mealRowAmount,
   withSingleFoodReaction,
+  duplicateMeal,
   type MealFood,
   type FoodEntry,
 } from '@/src/utils/foodMealComposer';
@@ -237,6 +238,28 @@ describe('withSingleFoodReaction', () => {
   });
 });
 
+describe('duplicateMeal', () => {
+  it('keeps each food with its amount and unit, dropping reactions and enjoyment', () => {
+    const meal = [
+      food('Carrot', '15', 'G', { hadReaction: true, reactionDescription: 'hives', enjoyment: 'LOVED' }),
+      food('Egg', '2', 'TBSP', { commonAllergen: true, enjoyment: 'HATED' }),
+      food('Pea'),
+    ];
+    expect(duplicateMeal(meal)).toEqual([food('Carrot', '15'), food('Egg', '2', 'TBSP', { commonAllergen: true }), food('Pea')]);
+  });
+
+  it('leaves the original meal untouched', () => {
+    const meal = [food('Carrot', '15', 'G', { hadReaction: true, reactionDescription: 'hives', enjoyment: 'LOVED' })];
+    const before = structuredClone(meal);
+    duplicateMeal(meal)[0].amount = '99';
+    expect(meal).toEqual(before);
+  });
+
+  it('is empty for an empty meal', () => {
+    expect(duplicateMeal([])).toEqual([]);
+  });
+});
+
 describe('composer flows (storage semantics)', () => {
   const save = (meal: MealFood[], shared: { amount: string; unitAbbr: string } | null = null) => ({
     row: mealRowAmount(meal, shared),
@@ -262,6 +285,37 @@ describe('composer flows (storage semantics)', () => {
   it('back to one food folds into a single-food entry again', () => {
     const meal = removeFood([food('Carrot', '15'), food('Pea', '10')], 1, null).meal;
     expect(save(meal)).toEqual({ row: { amount: 15, unitAbbr: 'G' }, items: [{ foodId: 'id-Carrot', hadReaction: false, reactionDescription: null }] });
+  });
+
+  /** A saved entry loaded into the form as a copy, then saved. */
+  const duplicate = (tags: MealFood[], row: { amount: string; unitAbbr: string }) => {
+    const { meal, shared } = seedMealAmounts(tags, row);
+    return save(duplicateMeal(meal), shared);
+  };
+  const details = (items: ReturnType<typeof buildMealItems>) => items.map(item => [item.foodId, item.amount ?? null, item.unitAbbr ?? null]);
+
+  it('duplicating a single-food entry keeps its row amount', () => {
+    expect(duplicate([food('Carrot', '', 'G', { hadReaction: true, reactionDescription: 'hives' })], { amount: '3', unitAbbr: 'TBSP' })).toEqual({
+      row: { amount: 3, unitAbbr: 'TBSP' },
+      items: [{ foodId: 'id-Carrot', hadReaction: false, reactionDescription: null }],
+    });
+  });
+
+  it('duplicating a mixed-unit meal keeps each food\'s own amount and unit', () => {
+    const { row, items } = duplicate([food('Carrot', '15', 'G', { enjoyment: 'LOVED' }), food('Egg', '2', 'TBSP')], { amount: '', unitAbbr: 'G' });
+    expect(row).toBeNull();
+    expect(details(items)).toEqual([['id-Carrot', 15, 'G'], ['id-Egg', 2, 'TBSP']]);
+    expect(items.every(item => item.enjoyment == null)).toBe(true);
+  });
+
+  it('duplicating a meal without amounts records none', () => {
+    const { row, items } = duplicate([food('Carrot'), food('Pea')], { amount: '', unitAbbr: 'G' });
+    expect(row).toBeNull();
+    expect(details(items)).toEqual([['id-Carrot', null, null], ['id-Pea', null, null]]);
+  });
+
+  it('duplicating a pre-#271 meal keeps its shared amount', () => {
+    expect(duplicate([food('Carrot'), food('Pea')], { amount: '2', unitAbbr: 'TBSP' }).row).toEqual({ amount: 2, unitAbbr: 'TBSP' });
   });
 
   it('the footer Save commits a food still in the box', () => {

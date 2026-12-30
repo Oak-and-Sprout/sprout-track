@@ -1,5 +1,5 @@
 import { Button } from '@/src/components/ui/button';
-import { Trash2, Pencil } from 'lucide-react';
+import { Trash2, Pencil, Copy } from 'lucide-react';
 import {
   FormPage,
   FormPageContent,
@@ -38,6 +38,7 @@ const TimelineActivityDetails = ({
   onClose,
   onDelete,
   onEdit,
+  onDuplicate,
   onPhotoClick,
 }: TimelineActivityDetailsProps) => {
   
@@ -175,8 +176,8 @@ const TimelineActivityDetails = ({
         </div>
       </FormPageContent>
       <FormPageFooter>
-        <div className="flex justify-between w-full px-4 py-2">
-          <div className="flex gap-2">
+        <div className="flex justify-between gap-2 w-full px-4 py-2">
+          <div className="flex flex-wrap gap-2">
             <Button
               variant="destructive"
               onClick={handleDelete}
@@ -191,6 +192,15 @@ const TimelineActivityDetails = ({
               <Pencil className="h-4 w-4 mr-2" aria-hidden="true" />
               {t('Edit')}
             </Button>
+            {onDuplicate && 'foodId' in activity && (
+              <Button
+                variant="outline"
+                onClick={() => onDuplicate(activity)}
+              >
+                <Copy className="h-4 w-4 mr-2" aria-hidden="true" />
+                {t('Duplicate')}
+              </Button>
+            )}
           </div>
           <Button
             variant="outline"
