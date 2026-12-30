@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { existsSync, readFileSync, mkdtempSync, mkdirSync, writeFileSync, copyFileSync, chmodSync, rmSync } from 'fs';
+import { existsSync, readFileSync, readdirSync, mkdtempSync, mkdirSync, writeFileSync, copyFileSync, chmodSync, rmSync } from 'fs';
 import { spawnSync } from 'child_process';
 import { tmpdir } from 'os';
 import path from 'path';
@@ -89,4 +89,70 @@ bareMetal('service.sh exit codes', () => {
       expect(run(action, 0).status).toBe(0);
     });
   }
+});
+
+const hasRsync = spawnSync('rsync', ['--version']).status === 0;
+
+(hasRsync ? bareMetal : describe.skip)('backup.sh retention (BACKUP_KEEP)', () => {
+  let parent: string;
+  const project = () => path.join(parent, 'app');
+  const backups = () =>
+    readdirSync(parent).filter((name) => name.startsWith('app_backup_')).sort();
+
+  const setUp = (oldBackups: string[], envLine?: string) => {
+    parent = mkdtempSync(path.join(tmpdir(), 'backup-sh-'));
+    mkdirSync(path.join(project(), 'scripts'), { recursive: true });
+    copyFileSync(path.join(process.cwd(), 'scripts/backup.sh'), path.join(project(), 'scripts/backup.sh'));
+    // stub service.sh: backup.sh stops and starts the service around the copy
+    writeFileSync(path.join(project(), 'scripts/service.sh'), '#!/bin/bash\nexit 0\n');
+    chmodSync(path.join(project(), 'scripts/service.sh'), 0o755);
+    if (envLine) writeFileSync(path.join(project(), '.env'), `${envLine}\n`);
+    for (const name of oldBackups) mkdirSync(path.join(parent, name));
+  };
+  const run = (env: Record<string, string> = {}) => {
+    const { BACKUP_KEEP: _ignored, ...base } = process.env;
+    return spawnSync('bash', [path.join(project(), 'scripts/backup.sh')], {
+      env: { ...base, ...env },
+      encoding: 'utf-8',
+    });
+  };
+  const old = ['app_backup_20250101_000000', 'app_backup_20250102_000000', 'app_backup_20250103_000000'];
+
+  afterAll(() => rmSync(parent, { recursive: true, force: true }));
+
+  it('keeps every backup when BACKUP_KEEP is unset', () => {
+    setUp(old);
+    expect(run().status).toBe(0);
+    expect(backups()).toHaveLength(4);
+    rmSync(parent, { recursive: true, force: true });
+  });
+
+  it('keeps only the newest BACKUP_KEEP backups, including the new one', () => {
+    setUp([...old, 'app_backup_notes', 'other_backup_20240101_000000']);
+    expect(run({ BACKUP_KEEP: '2' }).status).toBe(0);
+    const left = backups();
+    // the newest old backup and the one just made; the oddly named folder is not touched
+    expect(left).toContain('app_backup_20250103_000000');
+    expect(left).toContain('app_backup_notes');
+    expect(left.filter((name) => /_\d{8}_\d{6}$/.test(name))).toHaveLength(2);
+    expect(existsSync(path.join(parent, 'other_backup_20240101_000000'))).toBe(true);
+    rmSync(parent, { recursive: true, force: true });
+  });
+
+  it('reads BACKUP_KEEP from .env', () => {
+    setUp(old, 'BACKUP_KEEP="1"');
+    expect(run().status).toBe(0);
+    const left = backups();
+    expect(left).toHaveLength(1);
+    expect(left[0]).not.toBe('app_backup_20250103_000000');
+    rmSync(parent, { recursive: true, force: true });
+  });
+
+  it('keeps everything when BACKUP_KEEP is not a whole number', () => {
+    setUp(old);
+    const res = run({ BACKUP_KEEP: 'three' });
+    expect(res.status).toBe(0);
+    expect(res.stdout).toMatch(/not a whole number/);
+    expect(backups()).toHaveLength(4);
+  });
 });

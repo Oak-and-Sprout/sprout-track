@@ -89,7 +89,13 @@ docker run --rm -v sprout-track-files:/data -v $(pwd):/backup alpine tar czf /ba
 ./scripts/backup.sh
 ```
 
-Creates a timestamped archive of the application and database (excludes `.next` and `node_modules`).
+Creates a timestamped copy of the application and database next to the project directory (`<project>_backup_YYYYMMDD_HHMMSS`, excludes `.next` and `node_modules`). `deployment.sh` runs it before every update.
+
+These copies are kept until you delete them. To keep only the newest few, set `BACKUP_KEEP` in `.env` (or in the environment): after a successful backup, older ones beyond that number are removed. Unset or `0` keeps them all.
+
+```bash
+BACKUP_KEEP=3
+```
 
 ## Restore Procedures
 
