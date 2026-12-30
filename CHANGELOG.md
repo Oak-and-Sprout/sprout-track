@@ -38,22 +38,12 @@
 - The reference endpoint now returns `doseMinTime` for medicines and supplements (`DD:HH:MM`, or `null` when no minimum interval is set), so integrations can work out when the next dose is allowed - Thank you **Boisti13**!
 - Read, write and batch rate limits are now set by the system administrator under Webhook API in the Family Manager's App Configuration
 
-#### st-guardian 1.1.0
-
-- Added remote mode: set `ST_APP_HOST` to run guardian on a different machine than the app, so outages of the app server itself show up in the uptime history
-- **Breaking:** `/status` and `/uptime` have swapped. `/status` is now the status page (HTML) and `/uptime` is the JSON summary
-- Stopping or restarting guardian no longer stops the app
-- Status page fixes: days follow the viewer's timezone, a single failed health check counts as one interval of downtime instead of 0s, and a window with any downtime never rounds up to 100%
-- The in-app Update button keeps working while a guardian 1.0.0 is still running, instead of disappearing until guardian is restarted
-- `ST_APP_HOST` is now checked at startup and in the setup script: `[::1]` no longer crash-loops guardian, and loopback spellings such as `LOCALHOST`, `127.0.0.2` or `0.0.0.0` no longer switch a same-machine install into remote mode
-
 #### Security
 
 - Fixed the first-run "restore a backup" endpoints staying open after setup: any logged-in caretaker could restore over or migrate the database. They now work only on a fresh instance (or for a system administrator), and never in SaaS mode or with a setup invitation - Reported by **Efe Çam** ([the-arma-of-owl](https://github.com/the-arma-of-owl))
 
 ### Upgrade notes
 
-- **st-guardian `/status` and `/uptime` swapped:** anything polling guardian's old paths (uptime monitors, dashboards, scripts) needs updating. JSON that used to come from `/status` is now at `/uptime`, and the page that used to be at `/uptime` is now at `/status`.
 - **Webhook rate limits:** `HOOKS_RATE_LIMIT_READS_PER_MINUTE` and `HOOKS_RATE_LIMIT_WRITES_PER_MINUTE` are no longer read. If you raised them in 1.6.8, set the limits again in the Family Manager's App Configuration.
 - **Week start:** existing families keep Sunday as the first day of the week. The weekly bath charts previously always started on Monday, so they now start on Sunday until you change the setting.
 

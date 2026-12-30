@@ -147,3 +147,16 @@ This stops the service, removes the systemd unit, and cleans up the sudoers conf
 - **"SERVICE_NAME not found"** — Ensure the Sprout Track `.env` file has `SERVICE_NAME="your-service"`
 - **Logs endpoint returns errors** — The user running guardian needs to be in the `systemd-journal` group
 - **Service management fails** — Check that `/etc/sudoers.d/st-guardian` exists and grants the correct permissions
+
+## Release Notes
+
+### 1.1.0
+
+- Added remote mode: set `ST_APP_HOST` to run guardian on a different machine than the app, so outages of the app server itself show up in the uptime history
+- **Breaking:** `/status` and `/uptime` have swapped. `/status` is now the status page (HTML) and `/uptime` is the JSON summary
+- Stopping or restarting guardian no longer stops the app
+- Status page fixes: days follow the viewer's timezone, a single failed health check counts as one interval of downtime instead of 0s, and a window with any downtime never rounds up to 100%
+- The in-app Update button keeps working while a guardian 1.0.0 is still running, instead of disappearing until guardian is restarted
+- `ST_APP_HOST` is now checked at startup and in the setup script: `[::1]` no longer crash-loops guardian, and loopback spellings such as `LOCALHOST`, `127.0.0.2` or `0.0.0.0` no longer switch a same-machine install into remote mode
+
+**Upgrading from 1.0.0:** anything polling guardian's old paths (uptime monitors, dashboards, scripts) needs updating. JSON that used to come from `/status` is now at `/uptime`, and the page that used to be at `/uptime` is now at `/status`.
