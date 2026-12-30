@@ -240,7 +240,7 @@ External integrations use a separate API surface at `app/api/hooks/v1/`:
 |----------|---------|
 | `GET /api/hooks/v1/babies/` | List babies |
 | `GET /api/hooks/v1/babies/[babyId]/activities/` | Activities, with since/until windows and cursor pagination |
-| `POST /api/hooks/v1/babies/[babyId]/activities/` | Log a new activity (all eleven types, including `food`, plus feed/sleep/pump timer actions) |
+| `POST /api/hooks/v1/babies/[babyId]/activities/` | Log a new activity (all twelve types, including `food` and `drink`, plus feed/sleep/pump timer actions) |
 | `POST /api/hooks/v1/babies/[babyId]/activities/batch/` | Log up to 100 completed activities in one request (bulk import; no notifications, no timer actions) |
 | `PUT /api/hooks/v1/babies/[babyId]/activities/[activityId]/` | Edit an existing activity |
 | `DELETE /api/hooks/v1/babies/[babyId]/activities/[activityId]/` | Delete an existing activity |

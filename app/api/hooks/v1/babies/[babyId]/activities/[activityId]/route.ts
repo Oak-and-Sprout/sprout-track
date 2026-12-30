@@ -6,9 +6,11 @@ import { checkRateLimit } from '../../../../rate-limiter';
 import { hookSuccess, hookError } from '../../../../response';
 import { BATH_TYPES, BOTTLE_TYPES, DIAPER_COLORS, DIAPER_CONDITIONS, FEED_SIDES, PUMP_ACTIONS, SLEEP_QUALITIES, normalizeEnumValue } from '../../../../field-values';
 import { FOOD_FIELDS, formatFoodDetails, getDefaultSolidsUnit, loadFoodCatalog, parseEnjoyment, parseFoodAmount, parseFoodItemInputs, planFoodUnit, resolveFoodItems, resolveItemUnits } from '../../../../food';
+import { getDefaultBottleUnit } from '../../../../../../utils/default-bottle-unit';
+import { parseDrinkFields } from '@/src/utils/drinkLog';
 import { buildFoodLogFoodFields, deriveMealAmountFromItems } from '@/src/utils/foodLogUtils';
 
-const VALID_TYPES = ['sleep', 'feed', 'diaper', 'note', 'pump', 'play', 'bath', 'measurement', 'medicine', 'supplement', 'food'] as const;
+const VALID_TYPES = ['sleep', 'feed', 'diaper', 'note', 'pump', 'play', 'bath', 'measurement', 'medicine', 'supplement', 'food', 'drink'] as const;
 type ActivityType = typeof VALID_TYPES[number];
 
 type RouteContext = {
@@ -31,7 +33,7 @@ type FoundActivity = {
   id: string;
   babyId: string;
   time?: Date;
-  // food only: the stored amount/unit, needed to keep a unit paired with an amount
+  // food and drink only: the stored amount/unit, needed to keep a unit paired with an amount
   amount?: number | null;
   unitAbbr?: string | null;
 };
@@ -48,6 +50,7 @@ const TYPE_ALIASES: Record<string, ActivityType> = {
   medicine: 'medicine',
   supplement: 'supplement',
   food: 'food',
+  drink: 'drink',
 };
 
 const TYPE_FIELDS: Record<ActivityType, readonly string[]> = {
@@ -62,6 +65,7 @@ const TYPE_FIELDS: Record<ActivityType, readonly string[]> = {
   medicine: ['type', 'medicineName', 'time', 'amount', 'doseAmount', 'unitAbbr', 'notes'],
   supplement: ['type', 'supplementName', 'medicineName', 'time', 'amount', 'doseAmount', 'unitAbbr', 'notes'],
   food: ['type', 'time', ...FOOD_FIELDS],
+  drink: ['type', 'time', 'drinkType', 'amount', 'unitAbbr', 'notes'],
 };
 
 function isJsonObject(value: unknown): value is JsonObject {
@@ -469,6 +473,17 @@ async function buildFoodData(body: JsonObject, familyId: string, existing: Found
   return empty ? { error: empty } : { data: data as Prisma.FoodLogUncheckedUpdateInput };
 }
 
+async function buildDrinkData(body: JsonObject, familyId: string, existing: FoundActivity): Promise<{ data?: Prisma.DrinkLogUpdateInput; error?: string }> {
+  const data: JsonObject = {};
+  const timeError = assignDate(data, body, 'time', 'time');
+  if (timeError) return { error: timeError };
+  const parsed = parseDrinkFields({ ...body, drinkAmount: body.amount }, await getDefaultBottleUnit(familyId), { drinkAmount: existing.amount ?? null, unitAbbr: existing.unitAbbr ?? null });
+  if (!parsed.ok) return { error: parsed.error };
+  Object.assign(data, parsed.data);
+  const empty = ensureNonEmptyUpdate(data);
+  return empty ? { error: empty } : { data: data as Prisma.DrinkLogUpdateInput };
+}
+
 async function findExistingActivity(type: ActivityType, activityId: string, babyId: string, familyId: string): Promise<FoundActivity | null> {
   switch (type) {
     case 'feed': {
@@ -514,6 +529,10 @@ async function findExistingActivity(type: ActivityType, activityId: string, baby
     case 'food': {
       const row = await prisma.foodLog.findFirst({ where: { id: activityId, babyId, familyId, deletedAt: null }, select: { id: true, babyId: true, time: true, amount: true, unitAbbr: true } });
       return row ? { type, id: row.id, babyId: row.babyId, time: row.time, amount: row.amount, unitAbbr: row.unitAbbr } : null;
+    }
+    case 'drink': {
+      const row = await prisma.drinkLog.findFirst({ where: { id: activityId, babyId, familyId, deletedAt: null }, select: { id: true, babyId: true, time: true, drinkAmount: true, unitAbbr: true } });
+      return row ? { type, id: row.id, babyId: row.babyId, time: row.time, amount: row.drinkAmount, unitAbbr: row.unitAbbr } : null;
     }
   }
 }
@@ -596,6 +615,12 @@ async function updateActivity(type: ActivityType, activityId: string, babyId: st
       const row = await prisma.foodLog.update({ where: { id: activityId }, data: built.data! });
       return { result: summary(type, row.id, row.babyId, 'updated', row.time, formatFoodDetails(row, await loadFoodCatalog(familyId, [row]))) };
     }
+    case 'drink': {
+      const built = await buildDrinkData(body, familyId, existing);
+      if (built.error) return { error: built.error, status: 400 };
+      const row = await prisma.drinkLog.update({ where: { id: activityId }, data: built.data! });
+      return { result: summary(type, row.id, row.babyId, 'updated', row.time, { drinkType: row.drinkType, amount: row.drinkAmount, unitAbbr: row.unitAbbr, notes: row.notes }) };
+    }
   }
 }
 
@@ -632,6 +657,9 @@ async function deleteActivity(existing: FoundActivity): Promise<void> {
     case 'food':
       // Soft delete, like the app's /api/food-log DELETE
       await prisma.foodLog.update({ where: { id: existing.id }, data: { deletedAt: new Date() } });
+      return;
+    case 'drink':
+      await prisma.drinkLog.delete({ where: { id: existing.id } });
       return;
   }
 }

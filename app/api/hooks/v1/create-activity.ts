@@ -11,6 +11,8 @@ import { buildFoodLogFoodFields, deriveMealAmountFromItems } from '@/src/utils/f
 import { findExistingFoodLog } from '@/scripts/convert-solids-feeds-runner';
 import { resolveCatalogFoodName } from '@/scripts/convert-solids-feeds-core';
 import { ACTIVITY_TYPES as VALID_TYPES, ActivityType } from './pagination';
+import { getDefaultBottleUnit } from '../../utils/default-bottle-unit';
+import { parseDrinkFields } from '@/src/utils/drinkLog';
 
 export type HookResult =
   | { ok: true; data: Record<string, any> }
@@ -32,6 +34,8 @@ export interface CreateActivityOptions {
   allowTimers: boolean;
 }
 
+const DRINK_ERROR_CODES = { drinkType: 'INVALID_DRINK_TYPE', drinkAmount: 'INVALID_AMOUNT', unitAbbr: 'INVALID_UNIT', notes: 'INVALID_NOTES' } as const;
+
 const skipNotify: typeof notifyActivityCreated = async () => {};
 const skipTimerReset: typeof resetTimerNotificationState = async () => {};
 
@@ -51,6 +55,7 @@ const TYPE_FIELDS: Record<ActivityType, readonly string[]> = {
   medicine: ['type', 'time', 'caretakerName', 'medicineName', 'amount', 'unitAbbr', 'notes'],
   supplement: ['type', 'time', 'caretakerName', 'supplementName', 'medicineName', 'amount', 'unitAbbr', 'notes'],
   food: ['type', 'time', 'caretakerName', ...FOOD_FIELDS],
+  drink: ['type', 'time', 'caretakerName', 'drinkType', 'amount', 'unitAbbr', 'notes'],
 };
 
 function rejectUnknownFields(type: ActivityType, body: Record<string, unknown>): string | null {
@@ -672,6 +677,15 @@ async function createActivity(body: any, { familyId, babyId }: CreateActivityTar
         });
         notify(babyId, 'play', { caretakerId }, { type: playType, activities }).catch(console.error);
         return ok({ activityType: 'play', id: result.id, time: result.startTime.toISOString(), details: { type: playType, duration: playDuration } });
+      }
+
+      case 'drink': {
+        const parsed = parseDrinkFields({ ...body, drinkAmount: body.amount }, await getDefaultBottleUnit(familyId));
+        if (!parsed.ok) return fail(DRINK_ERROR_CODES[parsed.field], parsed.error, 400);
+        result = await prisma.drinkLog.create({
+          data: { ...parsed.data, drinkType: parsed.data.drinkType!, time, babyId, caretakerId, familyId },
+        });
+        return ok({ activityType: 'drink', id: result.id, time: result.time.toISOString(), details: { drinkType: result.drinkType, amount: result.drinkAmount, unitAbbr: result.unitAbbr, notes: result.notes } });
       }
 
       case 'food':

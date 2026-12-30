@@ -109,6 +109,10 @@ html.dark .timeline-v2-daily-stats [class*="text-[#EF4444"] {
   color: #EF4444 !important;
 }
 
+html.dark .timeline-v2-daily-stats [class*="text-[#06b6d4"] {
+  color: #06b6d4 !important; /* cyan-500 - drink */
+}
+
 html.dark .timeline-v2-daily-stats .text-amber-600 {
   color: #d97706 !important; /* amber-600 - awake time */
 }

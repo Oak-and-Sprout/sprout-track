@@ -49,6 +49,7 @@ const mocks = vi.hoisted(() => {
       bathLog: delegate(),
       measurement: delegate(),
       medicineLog: delegate(),
+      drinkLog: delegate(),
     },
   };
 });
@@ -102,6 +103,7 @@ function resetDelegates() {
     mocks.prisma.measurement,
     mocks.prisma.medicineLog,
     mocks.prisma.foodLog,
+    mocks.prisma.drinkLog,
   ]) {
     delegate.findFirst.mockReset();
     delegate.findMany.mockReset();
@@ -150,6 +152,35 @@ describe('hooks activities POST route', () => {
       expect(mocks.prisma.feedLog.create).toHaveBeenCalledWith(expect.objectContaining({
         data: expect.objectContaining({ type: 'BOTTLE', bottleType: 'Formula', amount: 4, unitAbbr: 'OZ' }),
       }));
+    });
+
+    it('creates a drink activity with a unit from the family settings (#332)', async () => {
+      mocks.prisma.settings.findFirst.mockResolvedValue({ defaultBottleUnit: 'ML' });
+      mocks.prisma.drinkLog.create.mockImplementation(async ({ data }: any) => ({ id: 'drink-1', notes: null, ...data }));
+
+      const response = await POST(postRequest({ type: 'drink', drinkType: 'water', amount: 60, time: '2026-07-20T10:00:00Z' }) as any, routeContext);
+      const payload = await json(response);
+
+      expect(response.status).toBe(200);
+      expect(payload.data).toMatchObject({ activityType: 'drink', id: 'drink-1', details: { drinkType: 'Water', amount: 60, unitAbbr: 'ML', notes: null } });
+      expect(mocks.prisma.drinkLog.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ drinkType: 'Water', drinkAmount: 60, unitAbbr: 'ML', babyId: 'baby-1', familyId: 'family-1' }),
+      });
+      expect(mocks.prisma.feedLog.create).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [{}, 'INVALID_DRINK_TYPE'],
+      [{ drinkType: 'Tea', amount: -5 }, 'INVALID_AMOUNT'],
+      [{ drinkType: 'Tea', amount: 5, unitAbbr: 'TBSP' }, 'INVALID_UNIT'],
+      [{ drinkType: 'Tea', notes: 5 }, 'INVALID_NOTES'],
+    ])('rejects the drink %j with %s', async (body, code) => {
+      const response = await POST(postRequest({ type: 'drink', ...body }) as any, routeContext);
+      const payload = await json(response);
+
+      expect(response.status).toBe(400);
+      expect(payload.error.code).toBe(code);
+      expect(mocks.prisma.drinkLog.create).not.toHaveBeenCalled();
     });
 
     it('creates a diaper activity', async () => {

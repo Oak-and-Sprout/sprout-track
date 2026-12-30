@@ -74,6 +74,22 @@ export interface NoteActivity {
   deletedAt: string | null;
 }
 
+export interface DrinkActivity {
+  id: string;
+  babyId: string;
+  familyId: string | null;
+  time: string;
+  drinkType: string;
+  drinkAmount: number | null;
+  unitAbbr: string | null;
+  notes: string | null;
+  caretakerId: string | null;
+  caretakerName?: string;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt: string | null;
+}
+
 export interface BathActivity {
   id: string;
   babyId: string;
@@ -208,6 +224,7 @@ export type ActivityType =
   | DiaperActivity
   | NoteActivity
   | BathActivity
+  | DrinkActivity
   | PumpActivity
   | BreastMilkAdjustmentActivity
   | MilestoneActivity

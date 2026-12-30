@@ -2,7 +2,7 @@ import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { ActivityTile } from '@/src/components/ui/activity-tile';
 import { StatusBubble } from "@/src/components/ui/status-bubble";
 import { effectiveFeedTime as getEffectiveFeedTime } from "@/src/utils/latestStatus";
-import { SleepLogResponse, FeedLogResponse, DiaperLogResponse, NoteResponse, BathLogResponse, PumpLogResponse, PlayLogResponse, MeasurementResponse, MilestoneResponse, MedicineLogResponse, VaccineLogResponse, FoodLogResponse, ActivitySettings } from '@/app/api/types';
+import { SleepLogResponse, FeedLogResponse, DiaperLogResponse, NoteResponse, BathLogResponse, PumpLogResponse, PlayLogResponse, MeasurementResponse, MilestoneResponse, MedicineLogResponse, VaccineLogResponse, FoodLogResponse, DrinkLogResponse, ActivitySettings } from '@/app/api/types';
 import { ArrowDownUp, ChevronDown, ChevronUp } from 'lucide-react';
 import { useTheme } from '@/src/context/theme';
 import { useLocalization } from '@/src/context/localization';
@@ -49,6 +49,7 @@ interface ActivityTileGroupProps {
   onPlayClick?: () => void;
   onVaccineClick?: () => void;
   onFoodClick?: () => void;
+  onDrinkClick?: () => void;
   onPhotoClick?: () => void;
   photosEnabled?: boolean;
 }
@@ -94,6 +95,7 @@ export function ActivityTileGroup({
   onPlayClick = () => {},
   onVaccineClick = () => {},
   onFoodClick = () => {},
+  onDrinkClick = () => {},
   onPhotoClick = () => {},
   photosEnabled = true
 }: ActivityTileGroupProps) {
@@ -473,7 +475,8 @@ export function ActivityTileGroup({
     medicine: t('Medicine'),
     play: t('Activity'),
     vaccine: t('Vaccines'),
-    food: t('Food')
+    food: t('Food'),
+    drink: t('Drink')
   };
 
   // Function to render activity tile based on type
@@ -913,6 +916,26 @@ export function ActivityTileGroup({
               onClick={() => {
                 updateUnlockTimer();
                 onFoodClick();
+              }}
+            />
+          </div>
+        );
+      case 'drink':
+        return (
+          <div key="drink" className="relative w-[82px] min-h-24 flex-shrink-0 snap-start">
+            <ActivityTile
+              activity={{
+                id: 'drink-button',
+                babyId: selectedBaby.id,
+                time: new Date().toISOString(),
+                drinkType: 'Water',
+              } as unknown as DrinkLogResponse}
+              title={t('Drink')}
+              variant="drink"
+              isButton={true}
+              onClick={() => {
+                updateUnlockTimer();
+                onDrinkClick();
               }}
             />
           </div>

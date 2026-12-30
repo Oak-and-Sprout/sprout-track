@@ -30,7 +30,7 @@ const getActivityTimeLocal = (activity: ActivityType): string => {
 };
 
 // Activity type order for consistent lane stacking:
-// Sleep, Feeds, Pumps, Diapers, Bath, Medicine, Measurement, Milestone, Notes
+// Sleep, Feeds, Pumps, Diapers, Bath, Medicine, Measurement, Milestone, Notes, Drinks
 const getActivityTypeOrder = (activity: ActivityType): number => {
   // Sleep
   if ('duration' in activity && 'startTime' in activity && !('leftAmount' in activity)) {
@@ -68,7 +68,11 @@ const getActivityTypeOrder = (activity: ActivityType): number => {
   if ('content' in activity) {
     return 8;
   }
-  return 9; // default
+  // Drink
+  if ('drinkType' in activity) {
+    return 9;
+  }
+  return 10; // default
 };
 
 // Color mapping for activity types - matches TimelineV2 colors
@@ -110,6 +114,10 @@ const getActivityColor = (activity: ActivityType): string => {
   // Measurement
   if ('value' in activity && 'unit' in activity) {
     return '#EA6A5E'; // red
+  }
+  // Drink
+  if ('drinkType' in activity) {
+    return '#06b6d4'; // cyan-500
   }
   return '#9ca3af'; // gray-400 default
 };

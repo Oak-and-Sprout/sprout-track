@@ -19,11 +19,13 @@ import FeedingStatsSection from './FeedingStatsSection';
 import DiaperStatsSection from './DiaperStatsSection';
 import PumpingStatsSection from './PumpingStatsSection';
 import BathStatsSection from './BathStatsSection';
+import DrinkStatsSection from './DrinkStatsSection';
 import PlayStatsSection from './PlayStatsSection';
 import FoodStatsSection from './FoodStatsSection';
 import { useLocalization } from '@/src/context/localization';
 import { formatDateShort } from '@/src/utils/dateFormat';
 import { isDirtyDiaper, isWetDiaper } from '@/src/utils/diaperStats';
+import { normalizeBottleUnit, readCachedDefaultBottleUnit } from '@/src/utils/defaultBottleUnit';
 
 /**
  * StatsTab Component
@@ -39,6 +41,7 @@ const StatsTab: React.FC<StatsTabProps> = ({
   const { t } = useLocalization();
   const { toLocalDate, dateFormat } = useTimezone();
   const [enableBreastMilkTracking, setEnableBreastMilkTracking] = useState(true);
+  const [bottleUnit, setBottleUnit] = useState<string>(() => readCachedDefaultBottleUnit());
 
   useEffect(() => {
     const fetchSettings = async () => {
@@ -57,6 +60,7 @@ const StatsTab: React.FC<StatsTabProps> = ({
           const data = await response.json();
           if (data.success) {
             setEnableBreastMilkTracking(data.data?.enableBreastMilkTracking ?? true);
+            setBottleUnit((unit) => normalizeBottleUnit(data.data?.defaultBottleUnit) ?? unit);
           }
         }
       } catch {
@@ -823,7 +827,7 @@ const StatsTab: React.FC<StatsTabProps> = ({
 
   return (
     <div className="space-y-4">
-      <Accordion type="multiple" defaultValue={['sleep', 'feeding', 'foods', 'diaper', 'activities', 'pumping', 'baths']}>
+      <Accordion type="multiple" defaultValue={['sleep', 'feeding', 'foods', 'drinks', 'diaper', 'activities', 'pumping', 'baths']}>
         {/* Sleep Section */}
         <SleepStatsSection
           stats={stats.sleep}
@@ -837,6 +841,9 @@ const StatsTab: React.FC<StatsTabProps> = ({
 
         {/* Foods Section (issue #203) */}
         <FoodStatsSection dateRange={dateRange} />
+
+        {/* Drinks Section (issue #332) */}
+        <DrinkStatsSection activities={activities} dateRange={dateRange} unit={bottleUnit} />
 
         {/* Diaper Section */}
         <DiaperStatsSection stats={stats.diaper} activities={activities} dateRange={dateRange} />
