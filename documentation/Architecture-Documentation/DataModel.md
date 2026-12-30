@@ -166,6 +166,7 @@ Measurement unit definitions with `unitAbbr` (unique), `unitName`, and `activity
   - `nurseryModeSettings` maps caretaker ids (plus a global entry) to `NurserySettings` (`src/utils/nursery/settings.ts`), normalized on read; includes `timers` (`{ wake, feed, diaper }`, missing keys read as on) for the Nursery Mode timer blocks
 - Feature toggles: `enableBreastMilkTracking`, `includeSolidsInFeedTimer`
 - Display formats: `dateFormat` (MM/DD/YYYY, DD/MM/YYYY, YYYY-MM-DD), `timeFormat` (12h/24h)
+- Calendar week start: `weekStart` (SUNDAY/MONDAY, default SUNDAY) — column order of both calendars, via `src/utils/weekStart.ts`
 - Debug flags: `enableDebugTimer`, `enableDebugTimezone`
 
 ### AppConfig (global, single row)

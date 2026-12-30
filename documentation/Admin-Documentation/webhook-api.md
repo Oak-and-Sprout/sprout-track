@@ -75,12 +75,13 @@ All API requests from public/external networks must use HTTPS. Plain HTTP is all
 
 Limits use a sliding 60-second window, tracked per API key and per HTTP method.
 
-| Method | Default limit | Override with |
-|--------|---------------|---------------|
-| GET | 60 requests per minute per key | `HOOKS_RATE_LIMIT_READS_PER_MINUTE` |
-| POST / PUT / DELETE | 30 requests per minute per key | `HOOKS_RATE_LIMIT_WRITES_PER_MINUTE` |
+| Method | Default limit |
+|--------|---------------|
+| GET | 60 requests per minute per key |
+| POST / PUT / DELETE | 30 requests per minute per key |
+| POST `/activities/batch` | 5 requests per minute per key (up to 100 activities each) |
 
-Self-hosters can raise or lower the limits by setting these environment variables to a positive integer (e.g. `HOOKS_RATE_LIMIT_WRITES_PER_MINUTE=120` for a bulk import). A missing, non-numeric, or non-positive value falls back to the default. The limiter is in-memory, so the counts reset when the server restarts.
+Batch requests have their own window and don't count against the write limit. The system administrator sets all three limits for the whole server under **Webhook API** in the Family Manager's App Configuration (from 1 to 10,000 requests per minute). Raise them temporarily for a bulk import. Families can't change them. A saved change applies right away on the server that saved it and within a minute on any other instance. The limiter is in-memory, so the counts reset when the server restarts.
 
 Every response includes rate limit headers:
 
@@ -244,15 +245,32 @@ Each `lastActivities` field reflects the most recent record of that type (regard
 
 ### GET /babies/:babyId/activities
 
-Recent activity logs with optional filtering.
+Activity logs with optional filtering and cursor pagination, newest first by default.
 
 **Query Parameters:**
 
 | Param | Default | Description |
 |-------|---------|-------------|
 | `type` | all | Filter by type: `feed`, `diaper`, `sleep`, `note`, `pump`, `play`, `bath`, `measurement`, `medicine`, `supplement`, `food` |
-| `limit` | 10 | Max records per type (1–50) |
-| `since` | 24h ago | ISO 8601 datetime cutoff |
+| `limit` | 10 | Max activities per page, across all requested types (1–200) |
+| `since` | 24h ago* | ISO 8601 datetime, inclusive lower bound |
+| `until` | none | ISO 8601 datetime, exclusive upper bound |
+| `order` | `desc` | `desc` (newest first) or `asc` (oldest first) |
+| `cursor` | none | `nextCursor` from the previous page |
+
+\* The 24-hour default only applies when none of `since`, `until` or `cursor` is sent. Send `since` to read further back.
+
+**Pagination.** When more activities match than fit in one page, `hasMore` is `true` and `nextCursor` is set. To get the next page, repeat the request with the same `type`, `since`, `until`, `order` and `limit` plus `cursor=<nextCursor>`. Continue until `hasMore` is `false`, when `nextCursor` is `null`. Pages are ordered by `time`, then activity type, then `id`, so activities with the same timestamp are never skipped or repeated. Rows added or deleted between page requests may be missed or shifted, like any live listing. Treat the cursor as an opaque string. A malformed cursor returns `400 INVALID_CURSOR`, an unparseable `since` or `until` returns `400 INVALID_TIME`, and an `order` other than `asc` or `desc` returns `400 INVALID_ORDER`.
+
+To enumerate a baby's full history in a window (for example, to reconcile a backfill), walk it oldest first:
+
+```bash
+curl -s -H "Authorization: Bearer st_live_YOUR_KEY" \
+  "http://localhost:3000/api/hooks/v1/babies/BABY_ID/activities?type=feed&since=2025-08-01T00:00:00Z&until=2025-09-01T00:00:00Z&order=asc&limit=200"
+# then repeat with &cursor=<data.nextCursor> while data.hasMore is true
+```
+
+Each page is one GET request against the read rate limit.
 
 ```bash
 curl -s \
@@ -286,7 +304,8 @@ curl -s \
       }
     ],
     "count": 1,
-    "hasMore": false
+    "hasMore": false,
+    "nextCursor": null
   }
 }
 ```
@@ -329,6 +348,9 @@ Create a new activity record.
 | `type` | Yes | Activity type (see below) |
 | `time` | No | ISO 8601 timestamp, defaults to now |
 | `caretakerName` | No | Matched against existing caretakers by name |
+| `externalId` | No | Your own ID for this entry, up to 255 characters. Makes the request safe to retry (see below) |
+
+**Idempotent writes with `externalId`.** When `externalId` is sent, Sprout Track remembers which activity it created for that ID. Sending the same `externalId` again for the same `type` doesn't create another activity: the response is `200` with `{ "activityType": "...", "id": "<original id>", "duplicate": true }`. IDs are unique per family and activity type, so prefix them with your integration's name if several integrations write to one family (e.g. `"nara:1234"`). The ID stays claimed even if the activity is later deleted in the app, so a re-sync doesn't bring back entries someone deleted. If a request fails, the ID isn't used, and you can retry it with a corrected payload. While another request with the same ID is still running, the API returns `409 EXTERNAL_ID_IN_PROGRESS`. `externalId` only applies to completed entries. It's rejected with `400 INVALID_EXTERNAL_ID` on timer actions (`start`, `end`, `switch`, `pause`, `resume`), or when it isn't a non-empty string of at most 255 characters.
 
 **Unknown fields are rejected.** Each activity type has a fixed set of accepted fields (documented per type below, plus the common fields above). Sending a field the type doesn't recognize returns `400 INVALID_FIELD` listing the offending field name(s), instead of silently accepting and dropping it. This also applies to `caretakerName`: a name that doesn't match any of the family's caretakers now returns `400 CARETAKER_NOT_FOUND` with the list of available caretaker names, rather than creating the activity unattributed.
 
@@ -689,6 +711,54 @@ Optional fields: `duration` (minutes), `notes`, `activities` (sub-category strin
 
 ---
 
+### POST /babies/:babyId/activities/batch
+
+Create up to 100 activities in one request, for bulk imports and backfills. Requires the `write` scope.
+
+```bash
+curl -s -X POST \
+  -H "Authorization: Bearer st_live_YOUR_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "activities": [
+      { "type": "feed", "time": "2025-08-01T08:00:00Z", "feedType": "formula", "amount": 4, "unitAbbr": "OZ", "externalId": "nara:feed:1001" },
+      { "type": "diaper", "time": "2025-08-01T08:30:00Z", "diaperType": "WET", "externalId": "nara:diaper:2001" },
+      { "type": "sleep", "time": "2025-08-01T09:00:00Z", "action": "log", "sleepType": "NAP", "duration": 45, "externalId": "nara:sleep:3001" }
+    ]
+  }' \
+  "http://localhost:3000/api/hooks/v1/babies/BABY_ID/activities/batch"
+```
+
+Each item takes the same fields as `POST /activities`, with these differences:
+
+- **Completed entries only.** Timer actions (`start`, `end`, `switch`, `pause`, `resume`) are rejected for that item with `INVALID_ACTION`. Send sleeps and pumps with `"action": "log"` and a `duration`, and timed breastfeeds with a `duration`.
+- **No notifications.** Batch entries are treated as history: they never send push notifications and never reset the "time since last" notification timers. The app's timers still reflect the newest entry, as usual.
+- **Items are independent.** They're created one at a time, in order. A failed item doesn't stop the rest, and nothing is rolled back.
+
+Use `externalId` on every item so that a retried or re-run batch skips what was already imported.
+
+**Response:** `200` whenever the batch itself is well formed, with one result per item in request order:
+
+```json
+{
+  "success": true,
+  "data": {
+    "results": [
+      { "index": 0, "success": true, "data": { "activityType": "feed", "id": "...", "time": "2025-08-01T08:00:00.000Z", "details": { "type": "BOTTLE", "amount": 4, "unitAbbr": "OZ", "bottleType": "Formula", "side": null, "food": null } } },
+      { "index": 1, "success": true, "data": { "activityType": "diaper", "id": "...", "duplicate": true } },
+      { "index": 2, "success": false, "error": { "code": "INVALID_SLEEP_TYPE", "message": "sleepType must be NAP or NIGHT_SLEEP" } }
+    ],
+    "created": 1,
+    "duplicates": 1,
+    "failed": 1
+  }
+}
+```
+
+An item's `error` uses the same codes as `POST /activities`, plus `INVALID_ITEM` when the item isn't a JSON object. The request as a whole fails only for `400 INVALID_JSON`, `400 INVALID_BATCH` (`activities` missing, empty, or longer than 100), the usual authentication errors, or `429` when the batch rate limit is exceeded.
+
+---
+
 ### PUT /babies/:babyId/activities/:activityId
 
 Edit an existing activity record through API-key auth.
@@ -794,10 +864,10 @@ curl -s \
 {
   "data": {
     "medicines": [
-      { "id": "...", "name": "Infant Tylenol", "typicalDoseSize": 1.25, "unitAbbr": "ML", "isSupplement": false }
+      { "id": "...", "name": "Infant Tylenol", "typicalDoseSize": 1.25, "unitAbbr": "ML", "doseMinTime": "00:04:00", "isSupplement": false }
     ],
     "supplements": [
-      { "id": "...", "name": "Vitamin D Drops", "typicalDoseSize": 1, "unitAbbr": "ML", "isSupplement": true }
+      { "id": "...", "name": "Vitamin D Drops", "typicalDoseSize": 1, "unitAbbr": "ML", "doseMinTime": null, "isSupplement": true }
     ],
     "sleepLocations": ["Bassinet", "Stroller", "Crib", "Car Seat", "Parents Room", "Contact", "Other"],
     "playCategories": ["Blocks", "Reading", "Sensory Play"],
@@ -826,6 +896,8 @@ curl -s \
   }
 }
 ```
+
+`doseMinTime` on medicines and supplements is the minimum time between doses as `DD:HH:MM` (e.g. `00:04:00` = 4 hours), or `null` if none is set. Together with the last medicine activity it lets an integration show when the next dose is allowed.
 
 `foods` is the family's food catalog (deleted foods excluded, sorted by name), which is what `POST` type `food` matches `foodName` against and what `foodId` must come from.
 

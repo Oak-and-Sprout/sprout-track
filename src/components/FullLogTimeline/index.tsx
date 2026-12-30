@@ -20,6 +20,7 @@ import FullLogActivityList from './FullLogActivityList';
 import FullLogActivityDetails from './FullLogActivityDetails';
 import FullLogExportButton from './FullLogExportButton';
 import { getActivityEndpoint, getActivityTime } from '@/src/components/Timeline/utils';
+import { matchesActivitySearch } from '@/src/utils/activitySearch';
 import { PumpLogResponse, MedicineLogResponse, BreastMilkAdjustmentResponse, PlayLogResponse, VaccineLogResponse, FoodLogResponse } from '@/app/api/types';
 import { cn } from '@/src/lib/utils';
 import styles from './full-log-timeline.styles';
@@ -78,207 +79,13 @@ const FullLogTimeline: React.FC<FullLogTimelineProps> = ({
     onDateRangeChange(start, end);
   };
 
-  // Search function to check if activity matches search query
-  const matchesSearch = useCallback((activity: ActivityType, query: string): boolean => {
-    if (!query) return true;
-    
-    const searchLower = query.toLowerCase();
-    
-    // Check common fields
-    if (activity.babyId && activity.babyId.toLowerCase().includes(searchLower)) return true;
-    if (activity.caretakerName && activity.caretakerName.toLowerCase().includes(searchLower)) return true;
-    
-    // Type guards for different activity types
-    const isSleepActivity = (act: any): act is { 
-      duration: number; 
-      type?: string; 
-      location?: string; 
-      quality?: string;
-      notes?: string;
-    } => {
-      return 'duration' in act;
-    };
-    
-    const isFeedActivity = (act: any): act is { 
-      amount: number; 
-      type?: string; 
-      unitAbbr?: string; 
-      side?: string; 
-      food?: string;
-      notes?: string;
-      bottleType?: string;
-    } => {
-      // Food logs (issue #203) also carry an amount but are searched separately
-      return 'amount' in act && !('foodId' in act);
-    };
-    
-    const isDiaperActivity = (act: any): act is { 
-      condition: string; 
-      type?: string; 
-      color?: string;
-      notes?: string;
-    } => {
-      return 'condition' in act;
-    };
-    
-    const isNoteActivity = (act: any): act is { 
-      content: string; 
-      category?: string;
-    } => {
-      return 'content' in act;
-    };
-    
-    const isBathActivity = (act: any): act is { 
-      soapUsed: boolean; 
-      notes?: string;
-    } => {
-      return 'soapUsed' in act;
-    };
-    
-    const isPumpActivity = (act: any): act is { 
-      leftAmount?: number; 
-      rightAmount?: number; 
-      totalAmount?: number; 
-      unit?: string; 
-      notes?: string;
-    } => {
-      return 'leftAmount' in act || 'rightAmount' in act;
-    };
-    
-    const isMilestoneActivity = (act: any): act is { 
-      title: string; 
-      category: string; 
-      description?: string;
-    } => {
-      return 'title' in act && 'category' in act;
-    };
-    
-    const isMeasurementActivity = (act: any): act is { 
-      value: number; 
-      unit: string; 
-      type?: string; 
-      notes?: string;
-    } => {
-      return 'value' in act && 'unit' in act;
-    };
-    
-    const isMedicineActivity = (act: any): act is {
-      doseAmount: number;
-      medicineId: string;
-      unitAbbr?: string;
-      notes?: string;
-      medicine?: { name?: string };
-    } => {
-      return 'doseAmount' in act && 'medicineId' in act;
-    };
-    
-    // Check type-specific fields
-    if (isSleepActivity(activity)) {
-      if (activity.type && activity.type.toLowerCase().includes(searchLower)) return true;
-      if (activity.location && activity.location.toLowerCase().includes(searchLower)) return true;
-      if (activity.quality && activity.quality.toLowerCase().includes(searchLower)) return true;
-      if (activity.notes && activity.notes.toLowerCase().includes(searchLower)) return true;
-      return false;
-    }
-    
-    if (isFeedActivity(activity)) {
-      if (activity.type && activity.type.toLowerCase().includes(searchLower)) return true;
-      if (activity.amount && activity.amount.toString().includes(searchLower)) return true;
-      if (activity.unitAbbr && activity.unitAbbr.toLowerCase().includes(searchLower)) return true;
-      if (activity.side && activity.side.toLowerCase().includes(searchLower)) return true;
-      if (activity.food && activity.food.toLowerCase().includes(searchLower)) return true;
-      if (activity.notes && activity.notes.toLowerCase().includes(searchLower)) return true;
-      if (activity.bottleType && (activity.bottleType.toLowerCase().includes(searchLower) || t(activity.bottleType).toLowerCase().includes(searchLower))) return true;
-      return false;
-    }
-    
-    if (isDiaperActivity(activity)) {
-      if (activity.type && activity.type.toLowerCase().includes(searchLower)) return true;
-      if (activity.condition && activity.condition.toLowerCase().includes(searchLower)) return true;
-      if (activity.color && activity.color.toLowerCase().includes(searchLower)) return true;
-      if (activity.notes && activity.notes.toLowerCase().includes(searchLower)) return true;
-      return false;
-    }
-    
-    if (isNoteActivity(activity)) {
-      if (activity.content && activity.content.toLowerCase().includes(searchLower)) return true;
-      if (activity.category && activity.category.toLowerCase().includes(searchLower)) return true;
-      return false;
-    }
-    
-    if (isBathActivity(activity)) {
-      if (activity.notes && activity.notes.toLowerCase().includes(searchLower)) return true;
-      return false;
-    }
-    
-    if (isPumpActivity(activity)) {
-      if (activity.leftAmount && activity.leftAmount.toString().includes(searchLower)) return true;
-      if (activity.rightAmount && activity.rightAmount.toString().includes(searchLower)) return true;
-      if (activity.totalAmount && activity.totalAmount.toString().includes(searchLower)) return true;
-      if (activity.unit && activity.unit.toLowerCase().includes(searchLower)) return true;
-      if (activity.notes && activity.notes.toLowerCase().includes(searchLower)) return true;
-      return false;
-    }
-    
-    if (isMilestoneActivity(activity)) {
-      if (activity.title && activity.title.toLowerCase().includes(searchLower)) return true;
-      if (activity.category && activity.category.toLowerCase().includes(searchLower)) return true;
-      if (activity.description && activity.description.toLowerCase().includes(searchLower)) return true;
-      return false;
-    }
-    
-    if (isMeasurementActivity(activity)) {
-      if (activity.type && activity.type.toLowerCase().includes(searchLower)) return true;
-      if (activity.value && activity.value.toString().includes(searchLower)) return true;
-      if (activity.unit && activity.unit.toLowerCase().includes(searchLower)) return true;
-      if (activity.notes && activity.notes.toLowerCase().includes(searchLower)) return true;
-      return false;
-    }
-    
-    if (isMedicineActivity(activity)) {
-      if (activity.doseAmount && activity.doseAmount.toString().includes(searchLower)) return true;
-      if (activity.unitAbbr && activity.unitAbbr.toLowerCase().includes(searchLower)) return true;
-      if (activity.notes && activity.notes.toLowerCase().includes(searchLower)) return true;
-      if (activity.medicine && activity.medicine.name &&
-          activity.medicine.name.toLowerCase().includes(searchLower)) return true;
-      return false;
-    }
-
-    // Food log search (issue #203) - foodId is unique to food logs
-    if ('foodId' in activity) {
-      const act = activity as any;
-      if (act.food?.name && act.food.name.toLowerCase().includes(searchLower)) return true;
-      if (act.foodItems?.some((item: { name?: string }) => item.name?.toLowerCase().includes(searchLower))) return true;
-      if (act.notes && act.notes.toLowerCase().includes(searchLower)) return true;
-      if (act.reactionDescription && act.reactionDescription.toLowerCase().includes(searchLower)) return true;
-      return false;
-    }
-
-    // Vaccine activity search
-    if ('vaccineName' in activity) {
-      const act = activity as any;
-      if (act.vaccineName && act.vaccineName.toLowerCase().includes(searchLower)) return true;
-      if (act.notes && act.notes.toLowerCase().includes(searchLower)) return true;
-      if (act.administeredBy && act.administeredBy.toLowerCase().includes(searchLower)) return true;
-      return false;
-    }
-
-    // Play activity search
-    if ('activities' in activity && 'type' in activity) {
-      const act = activity as any;
-      if (act.type && act.type.toLowerCase().includes(searchLower)) return true;
-      if (act.activities && act.activities.toLowerCase().includes(searchLower)) return true;
-      if (act.location && act.location.toLowerCase().includes(searchLower)) return true;
-      return false;
-    }
-
-    return false;
-  }, [t]);
+  const matchesSearch = useCallback((activity: ActivityType, query: string): boolean =>
+    matchesActivitySearch(activity, query, settings, t), [settings, t]);
 
   const breastMilkTrackingEnabled = (settings as any)?.enableBreastMilkTracking ?? true;
 
   // Filter and sort activities
-  const sortedActivities = useMemo(() => {
+  const filteredActivities = useMemo(() => {
     // Filter out breast-milk-adjustment activities when tracking is disabled
     const baseActivities = !breastMilkTrackingEnabled
       ? activities.filter(activity => !('reason' in activity && 'amount' in activity && !('type' in activity) && !('leftAmount' in activity)))
@@ -326,65 +133,20 @@ const FullLogTimeline: React.FC<FullLogTimelineProps> = ({
       ? typeFiltered
       : typeFiltered.filter(activity => matchesSearch(activity, searchQuery));
 
-    const sorted = [...searchFiltered].sort((a, b) => {
+    return [...searchFiltered].sort((a, b) => {
       const timeA = new Date(getActivityTime(a));
       const timeB = new Date(getActivityTime(b));
       return timeB.getTime() - timeA.getTime();
     });
+  }, [activities, activeFilter, searchQuery, matchesSearch, breastMilkTrackingEnabled]);
 
+  const sortedActivities = useMemo(() => {
     const startIndex = (currentPage - 1) * itemsPerPage;
-    return sorted.slice(startIndex, startIndex + itemsPerPage);
-  }, [activities, activeFilter, currentPage, itemsPerPage, searchQuery, matchesSearch, breastMilkTrackingEnabled]);
+    return filteredActivities.slice(startIndex, startIndex + itemsPerPage);
+  }, [filteredActivities, currentPage, itemsPerPage]);
 
   // Calculate total pages
-  const totalPages = useMemo(() => {
-    // Filter out breast-milk-adjustment activities when tracking is disabled
-    const baseActivities = !breastMilkTrackingEnabled
-      ? activities.filter(activity => !('reason' in activity && 'amount' in activity && !('type' in activity) && !('leftAmount' in activity)))
-      : activities;
-
-    // First filter by activity type
-    const typeFiltered = !activeFilter
-      ? baseActivities
-      : baseActivities.filter(activity => {
-          switch (activeFilter) {
-            case 'sleep':
-              return 'duration' in activity;
-            case 'feed':
-              return 'amount' in activity && !('foodId' in activity);
-            case 'diaper':
-              return 'condition' in activity;
-            case 'note':
-              return 'content' in activity;
-            case 'bath':
-              return 'soapUsed' in activity;
-            case 'pump':
-              return 'leftAmount' in activity || 'rightAmount' in activity;
-            case 'breast-milk-adjustment':
-              return 'reason' in activity && 'amount' in activity && !('type' in activity) && !('leftAmount' in activity);
-            case 'milestone':
-              return 'title' in activity && 'category' in activity;
-            case 'measurement':
-              return 'value' in activity && 'unit' in activity;
-            case 'medicine':
-              return 'doseAmount' in activity && 'medicineId' in activity;
-            case 'vaccine':
-              return 'vaccineName' in activity;
-            case 'food':
-              // Food logs (issue #203) - foodId is unique to food logs
-              return 'foodId' in activity;
-            default:
-              return true;
-          }
-        });
-
-    // Then filter by search query
-    const searchFiltered = !searchQuery 
-      ? typeFiltered 
-      : typeFiltered.filter(activity => matchesSearch(activity, searchQuery));
-    
-    return Math.ceil(searchFiltered.length / itemsPerPage);
-  }, [activities, activeFilter, itemsPerPage, searchQuery, matchesSearch, breastMilkTrackingEnabled]);
+  const totalPages = Math.ceil(filteredActivities.length / itemsPerPage);
 
   // Handle activity deletion
   const handleDelete = async (activity: ActivityType) => {

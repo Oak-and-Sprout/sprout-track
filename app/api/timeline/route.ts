@@ -7,6 +7,7 @@ import { buildLinkTargets, groupPhotoLinks, photoLogHasLivePhotos } from './time
 import { isPhotosEnabled } from '../photos/photo-service';
 import { resolveCaretakerBadge } from '@/src/constants/caretakerBadge';
 import {
+  buildFoodItemsDisplay,
   computeFoodProgress,
   expandFoodItems,
   mealIncludesFirstTry,
@@ -752,16 +753,7 @@ async function handleGet(req: NextRequest, authContext: AuthResult) {
         });
         const catalogById = new Map(catalogFoods.map(f => [f.id, f]));
         for (const log of foodLogs as any[]) {
-          const items = expandFoodItems(log);
-          log.foodItems = items.map(item => {
-            const meta = catalogById.get(item.foodId) || (log.food?.id === item.foodId ? log.food : undefined);
-            return {
-              ...item,
-              hadReaction: item.hadReaction === true,
-              reactionDescription: item.reactionDescription ?? null,
-              ...(meta ? { name: meta.name, commonAllergen: meta.commonAllergen === true } : {}),
-            };
-          });
+          log.foodItems = buildFoodItemsDisplay(log, catalogById);
         }
       }
     }

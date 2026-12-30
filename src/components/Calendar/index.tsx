@@ -12,6 +12,8 @@ import { cn } from '@/src/lib/utils';
 import CalendarDayView from '@/src/components/CalendarDayView';
 import { CalendarProps, CalendarState } from './calendar.types';
 import { useLocalization } from '@/src/context/localization';
+import { useTimezone } from '@/app/context/timezone';
+import { leadingDays, trailingDays, orderedDayNames } from '@/src/utils/weekStart';
 
 import './calendar.css';
 
@@ -28,6 +30,7 @@ import './calendar.css';
 export function Calendar({
  selectedBabyId, userTimezone, onDateSelect }: CalendarProps) {
   const { t, language } = useLocalization();
+  const { weekStart } = useTimezone();
   
   // Component state
   const [state, setState] = useState<CalendarState>({
@@ -64,8 +67,8 @@ export function Calendar({
     const date = new Date(year, month, 1);
     const days: Date[] = [];
     
-    // Get the day of the week for the first day of the month (0 = Sunday, 6 = Saturday)
-    const firstDayOfMonth = date.getDay();
+    // Column the first day of the month sits in, given the week start setting
+    const firstDayOfMonth = leadingDays(date.getDay(), weekStart);
     
     // Add days from the previous month to fill the first row
     const lastDayOfPrevMonth = new Date(year, month, 0).getDate();
@@ -80,8 +83,7 @@ export function Calendar({
     }
     
     // Add days from the next month to complete the last row
-    const lastDayOfMonth = new Date(year, month, daysInMonth).getDay();
-    const daysToAdd = 6 - lastDayOfMonth;
+    const daysToAdd = trailingDays(new Date(year, month, daysInMonth).getDay(), weekStart);
     for (let i = 1; i <= daysToAdd; i++) {
       days.push(new Date(year, month + 1, i));
     }
@@ -104,7 +106,7 @@ export function Calendar({
     const { days, rowCount } = getDaysInMonth(year, month);
     updateState({ calendarDays: days });
     setCalendarRowCount(rowCount);
-  }, [currentDate]);
+  }, [currentDate, weekStart]);
 
   /**
    * Fetch events for the selected month
@@ -494,7 +496,7 @@ export function Calendar({
           <div className="h-full flex flex-col">
             {/* Day names header */}
             <div className="grid grid-cols-7 text-center bg-gray-100 border-b border-gray-200 main-calendar-weekdays">
-              {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day, index) => (
+              {orderedDayNames(weekStart).map((day, index) => (
                 <div key={index} className="py-2 text-xs font-medium text-gray-500 main-calendar-weekday">
                   {day}
                 </div>

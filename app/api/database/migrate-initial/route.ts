@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { exec } from 'child_process';
 import { promisify } from 'util';
 import path from 'path';
-import { withAuthContext, ApiResponse, AuthResult } from '../../utils/auth';
+import { ApiResponse, AuthResult } from '../../utils/auth';
+import { withInitialSetupAuth } from '../../utils/initial-setup-guard';
 import { isPostgreSQL } from '../../utils/db-provider';
 import prisma, { reconnectPrisma } from '../../db';
 import { convertSolidsFeeds, summarizeConversion } from '../../../../scripts/convert-solids-feeds-runner';
@@ -143,5 +144,5 @@ async function handler(request: NextRequest, authContext: AuthResult): Promise<N
   }
 }
 
-// Export the POST handler with auth context (allows system admin and setup auth)
-export const POST = withAuthContext(handler); 
+// Only while the instance is still stock (or for a system administrator)
+export const POST = withInitialSetupAuth(handler); 

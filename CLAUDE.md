@@ -219,7 +219,7 @@ and a fragment is not part of that match, so the native shell can only claim
 
 ### Translation files
 
-- Per-language JSON files in `src/localization/translations/`: `en.json`, `es.json`, `fr.json`, `de.json`, `it.json`
+- One JSON file per language in `src/localization/translations/` — translate every file there, not a remembered subset
 - Flat key-value structure — keys are the English text, values are the translated string
 - Supported languages are configured in `src/localization/supported-languages.json`
 - English (`en.json`) is the fallback — always add keys here first

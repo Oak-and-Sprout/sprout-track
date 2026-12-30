@@ -20,6 +20,7 @@ import { YearSelectorPage } from './YearSelectorPage';
 import { useLocalization } from '@/src/context/localization';
 import { useTimezone } from '@/app/context/timezone';
 import { formatDateLong } from '@/src/utils/dateFormat';
+import { leadingDays, trailingDays, orderedDayNames } from '@/src/utils/weekStart';
 
 /**
  * Calendar component
@@ -76,7 +77,7 @@ const Calendar = React.forwardRef<HTMLDivElement, CalendarProps>(
     ...props 
   }, ref) => {
     const { t } = useLocalization();
-    const { dateFormat } = useTimezone();
+    const { dateFormat, weekStart } = useTimezone();
     
     // State for the currently displayed month
     const [month, setMonth] = React.useState(() => {
@@ -118,11 +119,8 @@ const Calendar = React.forwardRef<HTMLDivElement, CalendarProps>(
     // Get the last day of the month
     const lastDayOfMonth = new Date(month.getFullYear(), month.getMonth() + 1, 0);
     
-    // Get the day of the week for the first day (0 = Sunday, 1 = Monday, etc.)
-    const firstDayOfWeek = firstDayOfMonth.getDay();
-    
-    // Calculate days from previous month to display
-    const daysFromPrevMonth = firstDayOfWeek;
+    // Calculate days from previous month to display (the column the 1st sits in)
+    const daysFromPrevMonth = leadingDays(firstDayOfMonth.getDay(), weekStart);
     
     // Calculate total days in the current month
     const daysInMonth = lastDayOfMonth.getDate();
@@ -336,7 +334,7 @@ const Calendar = React.forwardRef<HTMLDivElement, CalendarProps>(
           // Start/end of the focused week, clamped to the nearest enabled day
           // between there and the focused day
           const step = event.key === 'Home' ? 1 : -1;
-          let candidate = addDays(date, event.key === 'Home' ? -date.getDay() : 6 - date.getDay());
+          let candidate = addDays(date, event.key === 'Home' ? -leadingDays(date.getDay(), weekStart) : trailingDays(date.getDay(), weekStart));
           while (!isSameDay(candidate, date) && isDisabled(candidate)) {
             candidate = addDays(candidate, step);
           }
@@ -460,7 +458,7 @@ const Calendar = React.forwardRef<HTMLDivElement, CalendarProps>(
       }
       
       return result;
-    }, [month, selected, rangeFrom, rangeTo, disabledDates, minDate, maxDate, isDateDisabled, mode, rangeSelectionState]);
+    }, [month, selected, rangeFrom, rangeTo, disabledDates, minDate, maxDate, isDateDisabled, mode, rangeSelectionState, weekStart]);
 
     // Index of the single day cell that carries tabIndex=0 (roving tabindex).
     // Only honors focusedDate while it is rendered in the visible grid; otherwise
@@ -484,7 +482,7 @@ const Calendar = React.forwardRef<HTMLDivElement, CalendarProps>(
     }, [days, focusedDate, initialFocus]);
 
     // Day names for the calendar header
-    const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const dayNames = orderedDayNames(weekStart);
 
     // Render different content areas based on currentPage state
     const renderContentArea = () => {

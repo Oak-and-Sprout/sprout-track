@@ -543,6 +543,7 @@ model Settings {
   photoQuotaMB        Int? // Per-family photo quota override in MB; null = use AppConfig default
   dateFormat          String   @default("MM/DD/YYYY") // "MM/DD/YYYY" | "DD/MM/YYYY" | "YYYY-MM-DD"
   timeFormat          String   @default("12h") // "12h" | "24h"
+  weekStart           String   @default("SUNDAY") // "SUNDAY" | "MONDAY" — first day of the week in calendars
   growthChartStandard String   @default("CDC") // "CDC" | "WHO" — growth chart standard for percentile calculations
   createdAt           DateTime @default(now())
   updatedAt           DateTime @updatedAt
@@ -927,7 +928,7 @@ model Medicine {
   name            String
   typicalDoseSize Float?
   unitAbbr        String?
-  doseMinTime     String? // Minimum time between doses (format: "HH:MM")
+  doseMinTime     String? // Minimum time between doses (format: "DD:HH:MM"; legacy rows may hold "HH:MM" or "")
   notes           String? // Additional notes about the medicine
   active          Boolean   @default(true)
   isSupplement    Boolean   @default(false)
@@ -1330,6 +1331,9 @@ model AppConfig {
   adminEmail  String? // Admin email for feedback replies
   enablePhotos        Boolean @default(false) // Enable the Photos feature deployment-wide
   defaultPhotoQuotaMB Int     @default(5120) // Default per-family photo storage quota in MB
+  hooksReadsPerMinute  Int     @default(60) // Webhook API GET requests per minute, per API key
+  hooksWritesPerMinute Int     @default(30) // Webhook API POST/PUT/DELETE requests per minute, per API key
+  hooksBatchPerMinute  Int     @default(5) // Webhook API batch requests per minute, per API key
   updatedAt   DateTime @updatedAt
 }
 

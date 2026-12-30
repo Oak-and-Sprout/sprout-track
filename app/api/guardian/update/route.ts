@@ -33,7 +33,7 @@ async function getHandler(req: NextRequest): Promise<NextResponse<ApiResponse<an
 
   switch (endpoint) {
     case 'status':
-      targetPath = '/status';
+      targetPath = '/uptime';
       break;
     case 'update-status':
       targetPath = '/update/status';
@@ -42,16 +42,25 @@ async function getHandler(req: NextRequest): Promise<NextResponse<ApiResponse<an
       targetPath = '/version';
       break;
     default:
-      targetPath = '/status';
+      targetPath = '/uptime';
   }
 
-  try {
-    const response = await fetch(`${guardianUrl}${targetPath}`, {
+  const fetchJson = async (path: string) => {
+    const response = await fetch(`${guardianUrl}${path}`, {
       headers: { 'X-Guardian-Key': key },
       signal: AbortSignal.timeout(5000),
     });
 
-    const data = await response.json();
+    return response.json();
+  };
+
+  try {
+    // A guardian 1.0.0 that has not been restarted yet serves the status page (HTML) at
+    // /uptime and this summary at /status, so a reply that is not JSON means "ask the old path".
+    const data = await fetchJson(targetPath).catch((error) => {
+      if (targetPath !== '/uptime' || !(error instanceof SyntaxError)) throw error;
+      return fetchJson('/status');
+    });
     return NextResponse.json({ success: true, data });
   } catch (error) {
     return NextResponse.json(

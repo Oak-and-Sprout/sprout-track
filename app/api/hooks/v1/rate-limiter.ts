@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
+import prisma from '../../db';
 
-type HookMethod = 'GET' | 'POST' | 'PUT' | 'DELETE';
+// BATCH is POST /activities/batch, limited separately from single writes
+type HookMethod = 'GET' | 'POST' | 'PUT' | 'DELETE' | 'BATCH';
 
 interface RateLimitEntry {
   timestamps: number[];
@@ -8,6 +10,7 @@ interface RateLimitEntry {
 
 export const DEFAULT_READS_PER_MINUTE = 60;
 export const DEFAULT_WRITES_PER_MINUTE = 30;
+export const DEFAULT_BATCH_PER_MINUTE = 5;
 const WINDOW_MS = 60_000;
 
 const store = new Map<string, RateLimitEntry>();
@@ -23,17 +26,47 @@ setInterval(() => {
   });
 }, 5 * 60_000);
 
-/** A positive integer from an env var, or `fallback` when unset/invalid. */
-export function parseRateLimit(value: string | undefined, fallback: number): number {
-  const parsed = value?.trim() ? Number(value) : NaN;
-  return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
+export const MAX_RATE_LIMIT_PER_MINUTE = 10_000;
+const CONFIG_TTL_MS = 60_000;
+
+export interface RateLimitConfig {
+  hooksReadsPerMinute: number;
+  hooksWritesPerMinute: number;
+  hooksBatchPerMinute: number;
 }
 
-/** Per-key, per-minute limit for a method: GET is a read, everything else a write. */
-export function getRateLimit(method: HookMethod, env: Record<string, string | undefined> = process.env): number {
-  return method === 'GET'
-    ? parseRateLimit(env.HOOKS_RATE_LIMIT_READS_PER_MINUTE, DEFAULT_READS_PER_MINUTE)
-    : parseRateLimit(env.HOOKS_RATE_LIMIT_WRITES_PER_MINUTE, DEFAULT_WRITES_PER_MINUTE);
+/** A per-minute limit from the App Config form: an integer in 1..MAX, else null. */
+export function parseRateLimitSetting(value: unknown): number | null {
+  const parsed = typeof value === 'string' && value.trim() ? Number(value) : value;
+  return typeof parsed === 'number' && Number.isInteger(parsed) && parsed >= 1 && parsed <= MAX_RATE_LIMIT_PER_MINUTE ? parsed : null;
+}
+
+/** Per-key, per-minute limit for a method: GET is a read, BATCH a batch, everything else a write. */
+export function getRateLimit(method: HookMethod, config: Partial<RateLimitConfig> | null): number {
+  if (method === 'GET') return parseRateLimitSetting(config?.hooksReadsPerMinute) ?? DEFAULT_READS_PER_MINUTE;
+  if (method === 'BATCH') return parseRateLimitSetting(config?.hooksBatchPerMinute) ?? DEFAULT_BATCH_PER_MINUTE;
+  return parseRateLimitSetting(config?.hooksWritesPerMinute) ?? DEFAULT_WRITES_PER_MINUTE;
+}
+
+// Limits are deployment-wide (AppConfig), cached so each request doesn't hit the
+// database. Saving App Config clears the cache in this process; other processes
+// pick the change up within CONFIG_TTL_MS.
+let configCache: { value: RateLimitConfig | null; expiresAt: number } | null = null;
+
+export function clearRateLimitConfigCache(): void {
+  configCache = null;
+}
+
+async function loadRateLimitConfig(): Promise<RateLimitConfig | null> {
+  if (configCache && configCache.expiresAt > Date.now()) return configCache.value;
+  let value: RateLimitConfig | null = null;
+  try {
+    value = await prisma.appConfig.findFirst({ select: { hooksReadsPerMinute: true, hooksWritesPerMinute: true, hooksBatchPerMinute: true } });
+  } catch (error) {
+    console.error('Failed to load webhook rate limits; using defaults:', error);
+  }
+  configCache = { value, expiresAt: Date.now() + CONFIG_TTL_MS };
+  return value;
 }
 
 /**
@@ -57,11 +90,11 @@ export function evaluateSlidingWindow(
   return { allowed: true, timestamps: next, remaining: limit - next.length, resetAt: next[0] + windowMs };
 }
 
-export function checkRateLimit(
+export async function checkRateLimit(
   keyId: string,
   method: HookMethod
-): { allowed: boolean; response?: NextResponse; headers: Record<string, string> } {
-  const limit = getRateLimit(method);
+): Promise<{ allowed: boolean; response?: NextResponse; headers: Record<string, string> }> {
+  const limit = getRateLimit(method, await loadRateLimitConfig());
   const storeKey = `${keyId}:${method}`;
   const result = evaluateSlidingWindow(store.get(storeKey)?.timestamps ?? [], Date.now(), limit);
   store.set(storeKey, { timestamps: result.timestamps });
@@ -76,7 +109,7 @@ export function checkRateLimit(
     return {
       allowed: false,
       response: NextResponse.json(
-        { success: false, error: { code: 'RATE_LIMITED', message: `Rate limit exceeded. Max ${limit} ${method} requests per minute.` } },
+        { success: false, error: { code: 'RATE_LIMITED', message: `Rate limit exceeded. Max ${limit} ${method === 'BATCH' ? 'batch' : method} requests per minute.` } },
         { status: 429, headers: { ...headers, 'Retry-After': String(result.retryAfterSeconds) } }
       ),
       headers,

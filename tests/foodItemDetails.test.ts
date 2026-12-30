@@ -10,6 +10,7 @@ import {
   formatFoodItemAmounts,
   formatFoodLogAmountSummary,
   formatFoodItemDetail,
+  buildFoodItemsDisplay,
   deriveAllergens,
   buildFoodTryList,
   buildNewFoodsForRange,
@@ -312,5 +313,38 @@ describe('rewriteFoodsJsonIds keeps per-food details on merge', () => {
     expect(parseFoodsJson(rewriteFoodsJsonIds(json, 'source', 'target'))).toEqual([
       { foodId: 'target', hadReaction: false, reactionDescription: null, amount: 2, unitAbbr: 'G', enjoyment: 'LOVED' },
     ]);
+  });
+});
+
+describe('buildFoodItemsDisplay (#313)', () => {
+  const catalog = new Map([
+    ['banana', { id: 'banana', name: 'Banana', commonAllergen: false }],
+    ['egg', { id: 'egg', name: 'Egg', commonAllergen: true }],
+  ]);
+
+  it('names every food of a multi-food meal from the catalog', () => {
+    const foods = JSON.stringify([
+      { foodId: 'banana', amount: 2, unitAbbr: 'TBSP' },
+      { foodId: 'egg', hadReaction: true, reactionDescription: 'hives' },
+    ]);
+    expect(buildFoodItemsDisplay({ time: T1, foodId: null, foods }, catalog)).toMatchObject([
+      { foodId: 'banana', name: 'Banana', commonAllergen: false, hadReaction: false, reactionDescription: null, amount: 2 },
+      { foodId: 'egg', name: 'Egg', commonAllergen: true, hadReaction: true, reactionDescription: 'hives' },
+    ]);
+  });
+
+  it('falls back to the joined food relation for a single-food row', () => {
+    const log = { time: T1, foodId: 'pear', food: { id: 'pear', name: 'Pear', commonAllergen: false } };
+    expect(buildFoodItemsDisplay(log, new Map())).toMatchObject([{ foodId: 'pear', name: 'Pear' }]);
+  });
+
+  it('keeps a food missing from the catalog, without a name', () => {
+    const [item] = buildFoodItemsDisplay({ time: T1, foods: JSON.stringify([{ foodId: 'gone' }]) }, catalog);
+    expect(item).toMatchObject({ foodId: 'gone', hadReaction: false });
+    expect(item).not.toHaveProperty('name');
+  });
+
+  it('returns nothing for a log with no foods', () => {
+    expect(buildFoodItemsDisplay({ time: T1 }, catalog)).toEqual([]);
   });
 });

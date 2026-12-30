@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
 import { createPrismaAdapter } from '@/prisma/prisma-adapter';
-import { withAuthContext, ApiResponse, AuthResult } from '../../utils/auth';
+import { ApiResponse, AuthResult } from '../../utils/auth';
+import { withInitialSetupAuth } from '../../utils/initial-setup-guard';
 
 // Target migration to check against
 const TARGET_MIGRATION = '20250807141402_add_feedback_model';
@@ -104,5 +105,5 @@ async function checkHandler(req: NextRequest, authContext: AuthResult): Promise<
   }
 }
 
-// Export the wrapped handler with auth context (allows system admin and setup auth)
-export const POST = withAuthContext(checkHandler);
+// Only while the instance is still stock (or for a system administrator)
+export const POST = withInitialSetupAuth(checkHandler);

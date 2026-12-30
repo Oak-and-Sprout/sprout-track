@@ -3,7 +3,8 @@ import fs from 'fs';
 import path from 'path';
 import JSZip from 'jszip';
 import prisma from '../../db';
-import { withAuthContext, ApiResponse, AuthResult } from '../../utils/auth';
+import { ApiResponse, AuthResult } from '../../utils/auth';
+import { withInitialSetupAuth, markInitialRestore } from '../../utils/initial-setup-guard';
 import { reloadEnvFile, ensureEnvDefaults, parseEnvFile, replaceEnvVar } from '../../utils/env-reload';
 import { isSQLite } from '../../utils/db-provider';
 import { importFromSQLiteFile, importFromJSON } from '../../utils/db-backup';
@@ -29,6 +30,10 @@ async function handler(request: NextRequest, authContext: AuthResult): Promise<N
         { status: 400 }
       );
     }
+
+    // The restore makes the database non-stock; keep this caller able to retry
+    // and to run the follow-up migration calls
+    markInitialRestore(authContext);
 
     const envPath = path.resolve('./.env');
     const dateStr = new Date().toISOString().split('T')[0];
@@ -213,5 +218,5 @@ async function handler(request: NextRequest, authContext: AuthResult): Promise<N
   }
 }
 
-// Export the POST handler with auth context (allows system admin and setup auth)
-export const POST = withAuthContext(handler);
+// Only while the instance is still stock (or for a system administrator)
+export const POST = withInitialSetupAuth(handler);

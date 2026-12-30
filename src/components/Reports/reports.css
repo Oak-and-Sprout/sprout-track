@@ -287,6 +287,10 @@ html.dark .growth-chart-zoom-label {
   color: #9ca3af !important; /* gray-400 */
 }
 
+html.dark .growth-chart-transition-note {
+  color: #9ca3af !important; /* gray-400 */
+}
+
 html.dark .growth-chart-wrapper {
   background-color: #1f2937 !important; /* gray-800 */
   border-color: #374151 !important; /* gray-700 */

@@ -5,6 +5,7 @@ import { Settings } from '@prisma/client';
 import { withAuthContext, AuthResult } from '../utils/auth';
 import { checkWritePermission } from '../utils/writeProtection';
 import { isValidGrowthStandard } from '@/src/utils/growthStandard';
+import { isValidWeekStart } from '@/src/utils/weekStart';
 import { resolveFamilyScope } from '../utils/family-scope';
 
 // The family securityPin (login PIN) must never be returned to the client.
@@ -41,6 +42,7 @@ async function handleGet(req: NextRequest, authContext: AuthResult) {
           enableBreastMilkTracking: true,
           dateFormat: 'MM/DD/YYYY',
           timeFormat: '12h',
+          weekStart: 'SUNDAY',
           familyId: targetFamilyId,
         },
       });
@@ -109,7 +111,7 @@ async function handlePut(req: NextRequest, authContext: AuthResult) {
       'familyName', 'securityPin', 'authType',
       'enableDebugTimer', 'enableDebugTimezone',
       'enableBreastMilkTracking',
-      'dateFormat', 'timeFormat',
+      'dateFormat', 'timeFormat', 'weekStart',
       'photoQuotaMB',
     ];
 
@@ -153,6 +155,12 @@ async function handlePut(req: NextRequest, authContext: AuthResult) {
           }
           (data as any)[field] = body[field];
           continue;
+        }
+        if (field === 'weekStart' && !isValidWeekStart(body[field])) {
+          return NextResponse.json<ApiResponse<null>>(
+            { success: false, error: 'weekStart must be SUNDAY or MONDAY' },
+            { status: 400 }
+          );
         }
         (data as any)[field] = body[field];
       }

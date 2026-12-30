@@ -722,7 +722,12 @@ export const getActivityDetails = (activity: ActivityType, settings: Settings | 
   return { title: t('Activity'), details: [...caretakerDetail] };
 };
 
-export const getActivityDescription = (activity: ActivityType, settings: Settings | null, t: (key: string) => string): ActivityDescription => {
+// includeTime = false leaves out when the row was logged (date/time and the sleep/pump
+// duration prefix) so the Full Log search matches what a row is, not when it happened
+const formatActivityTime = formatTime;
+
+export const getActivityDescription = (activity: ActivityType, settings: Settings | null, t: (key: string) => string, includeTime: boolean = true): ActivityDescription => {
+  const formatTime: typeof formatActivityTime = includeTime ? formatActivityTime : () => '';
   // Photo log - check first since it has no overlapping fields with other types
   if ('photoLogId' in activity) {
     const photos = activity.photos;
@@ -808,7 +813,7 @@ export const getActivityDescription = (activity: ActivityType, settings: Setting
         (iso, includeDate) => formatTime(iso, settings, includeDate, t),
         { unknown: t('unknown'), ongoing: t('ongoing') }
       );
-      const time = [duration, timeSpan].join(' ');
+      const time = includeTime ? [duration, timeSpan].join(' ') : '';
       
       // Format location (SleepLog only)
       let locationText = '';
@@ -1047,7 +1052,7 @@ export const getActivityDescription = (activity: ActivityType, settings: Setting
         }
       }
 
-      const time = [duration, startTime].filter(Boolean).join(' ');
+      const time = includeTime ? [duration, startTime].filter(Boolean).join(' ') : '';
 
       // Always show left, right, and total amounts when available
       const unit = activity.unit || 'oz';

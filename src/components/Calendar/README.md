@@ -46,6 +46,7 @@ Main component for displaying a monthly calendar with activity indicators.
 ## Visual Behavior
 
 - Displays a monthly calendar grid with days of the week as column headers
+- Column order follows the family's **Week Starts On** setting (`weekStart` from `useTimezone()`, Sunday by default); the layout math lives in `src/utils/weekStart.ts`
 - Current day is highlighted with a different background color
 - Days from previous/next months are shown with reduced opacity
 - Activity indicators appear as colored dots at the bottom of each day cell
