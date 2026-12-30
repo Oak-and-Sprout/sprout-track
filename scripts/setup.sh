@@ -60,9 +60,11 @@ fi
 
 # Step 3: Install dependencies
 echo "Step 3: Installing dependencies..."
-npm install
+# npm ci installs exactly what package-lock.json pins and never rewrites it, so the
+# checkout stays clean for update.sh's git pull.
+npm ci
 if [ $? -ne 0 ]; then
-    echo "Error: npm install failed! Setup aborted."
+    echo "Error: npm ci failed! Setup aborted."
     exit 1
 fi
 echo "Dependencies installed successfully."

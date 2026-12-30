@@ -33,6 +33,13 @@ bareMetal('update.sh', () => {
     }
   });
 
+  it('installs dependencies with npm ci, which never rewrites package-lock.json', () => {
+    // A lock file rewritten by `npm install` is a local change: the next update stashes it
+    // and pops it over the pulled lock file, which can conflict.
+    expect(updateSh).toMatch(/^npm ci$/m);
+    expect(updateSh).not.toMatch(/^npm install/m);
+  });
+
   it('does not start the service after a failed build', () => {
     const buildIdx = updateSh.indexOf('npm run build');
     const failIdx = updateSh.indexOf('if [ $BUILD_STATUS -ne 0 ]', buildIdx);
@@ -41,6 +48,14 @@ bareMetal('update.sh', () => {
     // the build-failure exit comes before the post-update service start
     expect(failIdx).toBeLessThan(startIdx);
     expect(updateSh.slice(failIdx, startIdx)).toMatch(/exit 1/);
+  });
+});
+
+bareMetal('setup.sh', () => {
+  it('installs dependencies with npm ci, so the checkout stays clean for later updates', () => {
+    const setupSh = readFileSync(path.join(process.cwd(), 'scripts/setup.sh'), 'utf-8');
+    expect(setupSh).toMatch(/^npm ci$/m);
+    expect(setupSh).not.toMatch(/^npm install/m);
   });
 });
 
