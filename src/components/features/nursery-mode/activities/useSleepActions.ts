@@ -3,6 +3,8 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useLocalization } from '@/src/context/localization';
 import { localizeSleepLocation } from '@/src/utils/sleepLocationUtils';
+import { useLiveRefresh } from '@/src/hooks/useLiveRefresh';
+import { NURSERY_REFRESH_MS } from '@/src/utils/liveRefresh';
 import { ActivityHookArgs, ActivityView, ActionButton, formatHMMSS, undoDeleteLog } from './types';
 
 // Fallback when no nursery setting is configured yet — matches NURSERY_DEFAULTS.sleep.locations.
@@ -24,39 +26,44 @@ export function useSleepActions({ babyId, toUTCString, onLog, onUndoable, sleepL
   const [submitting, setSubmitting] = useState(false);
   const intervalRef = useRef<NodeJS.Timeout | null>(null);
 
-  // Check for ongoing sleep on mount
-  useEffect(() => {
+  // Check for ongoing sleep on mount, then keep it in sync with writes from
+  // elsewhere (Home Assistant via the hooks API, another device) — #297.
+  const checkOngoingSleep = useCallback(async () => {
     if (!babyId) return;
     const authToken = localStorage.getItem('authToken');
     const headers = { Authorization: authToken ? `Bearer ${authToken}` : '' };
-
-    const checkOngoingSleep = async () => {
-      let ongoing: { id: string; startTime: string } | null = null;
-      try {
-        const res = await fetch(`/api/sleep-log?babyId=${babyId}`, { headers });
-        const data = await res.json();
-        if (data.success && data.data) {
-          ongoing = data.data.find((s: any) => !s.endTime) || null;
-        }
-      } catch { /* fall through to reset below */ }
-
-      // Always resolve to a definite state for this baby — otherwise switching from
-      // a baby with an active sleep to one without leaves the previous baby's timer
-      // showing (phase never gets reset back to 'awake').
-      if (ongoing) {
-        setActiveSleepId(ongoing.id);
-        setSleepStart(new Date(ongoing.startTime));
-        setPhase('sleeping');
-      } else {
-        setActiveSleepId(null);
-        setSleepStart(null);
-        setElapsed(0);
-        setPhase('awake');
+    let ongoing: { id: string; startTime: string } | null = null;
+    try {
+      const res = await fetch(`/api/sleep-log?babyId=${babyId}`, { headers });
+      const data = await res.json();
+      if (data.success && data.data) {
+        ongoing = data.data.find((s: any) => !s.endTime) || null;
       }
-    };
+    } catch { /* fall through to reset below */ }
 
-    checkOngoingSleep();
+    // ponytail: a poll in flight across a local start/wake can apply stale state; the next poll corrects it.
+    // Always resolve to a definite state for this baby — otherwise switching from
+    // a baby with an active sleep to one without leaves the previous baby's timer
+    // showing (phase never gets reset back to 'awake').
+    if (ongoing) {
+      const start = new Date(ongoing.startTime);
+      setActiveSleepId(ongoing.id);
+      // Same start → keep the Date so the 1s timer effect isn't re-armed every poll.
+      setSleepStart(prev => (prev?.getTime() === start.getTime() ? prev : start));
+      setPhase('sleeping');
+    } else {
+      setActiveSleepId(null);
+      setSleepStart(null);
+      setElapsed(0);
+      // An open location picker is the user mid-tap; a poll must not close it.
+      setPhase(prev => (prev === 'selecting_location' ? prev : 'awake'));
+    }
   }, [babyId]);
+
+  useEffect(() => {
+    checkOngoingSleep();
+  }, [checkOngoingSleep]);
+  useLiveRefresh(checkOngoingSleep, NURSERY_REFRESH_MS, !!babyId);
 
   // Timer for sleeping phase
   useEffect(() => {

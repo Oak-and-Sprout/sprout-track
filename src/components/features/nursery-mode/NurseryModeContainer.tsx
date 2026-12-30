@@ -8,6 +8,8 @@ import { useLocalization } from '@/src/context/localization';
 import { useWakeLock } from '@/src/hooks/useWakeLock';
 import { useFullscreen } from '@/src/hooks/useFullscreen';
 import { useNurserySettings } from '@/src/hooks/useNurserySettings';
+import { useLiveRefresh } from '@/src/hooks/useLiveRefresh';
+import { NURSERY_REFRESH_MS } from '@/src/utils/liveRefresh';
 import { autoIconColor } from '@/src/utils/nursery/colorMath';
 import { TileEntry, formatTileLogs } from '@/src/utils/nursery/tileLog';
 import { isWithinTileWindow } from '@/src/utils/nursery/activityFreshness';
@@ -144,9 +146,7 @@ export function NurseryModeContainer() {
     fetchBabies();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Poll for recent activity updates every 10 seconds
-  const pollRef = useRef<NodeJS.Timeout | null>(null);
-
+  // Poll for recent activity updates while visible (#297)
   useEffect(() => {
     if (!selectedBaby) return;
 
@@ -311,12 +311,10 @@ export function NurseryModeContainer() {
 
     fetchActivityRef.current = fetchRecentActivity;
     fetchRecentActivity();
-    pollRef.current = setInterval(fetchRecentActivity, 10000);
-
-    return () => {
-      if (pollRef.current) clearInterval(pollRef.current);
-    };
   }, [selectedBaby?.id, needFood, feedTimerCategories]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const pollRecentActivity = useCallback(() => fetchActivityRef.current?.(), []);
+  useLiveRefresh(pollRecentActivity, NURSERY_REFRESH_MS, !!selectedBaby);
 
   // Localized here rather than in the poller: non-English bundles lazy-load, so
   // strings frozen at poll time stayed English for the life of the entry.

@@ -25,6 +25,12 @@ should render. It orchestrates:
   and its note during render. Formatting inside the poller instead froze the
   strings at whatever `t` held when the entry arrived — non-English bundles
   lazy-load, so tiles kept rendering English on an otherwise translated screen.
+- **Live refresh** (issue #297): the tile poller and the sleep/breastfeed session
+  checks in `useSleepActions` / `useFeedActions` run through `useLiveRefresh`
+  (`src/hooks/useLiveRefresh.ts`) every `NURSERY_REFRESH_MS` (10 s) while the page
+  is visible, and at once when it becomes visible again. A sleep started from Home
+  Assistant via `/api/hooks/v1` therefore flips the Sleep card without a reload.
+  A poll never closes an open sleep-location picker.
 - **Timer blocks** (`TimerBlocks/`, issue #219): "awake/sleeping for",
   "since last feed" and "since last diaper" timers in one row between the clock and the activity area. The
   poller feeds them `computeLatestStatus` (`src/utils/latestStatus.ts`) — the

@@ -26,6 +26,8 @@ import { FeedLogResponse, DiaperLogResponse, PumpLogResponse, BreastMilkAdjustme
 import { fetchPhotos } from '@/src/utils/photoClientApi';
 import { useActivityCache } from './useActivityCache';
 import { cacheDefaultBottleUnit, readCachedDefaultBottleUnit } from '@/src/utils/defaultBottleUnit';
+import { useLiveRefresh } from '@/src/hooks/useLiveRefresh';
+import { TIMELINE_REFRESH_MS } from '@/src/utils/liveRefresh';
 
 const TimelineV2 = ({ babyId, refreshTrigger, initialDate, feedTimerTypes, onLatestStatusReady, onActivityDeleted }: TimelineProps) => {
   const [settings, setSettings] = useState<Settings | null>(null);
@@ -53,8 +55,6 @@ const TimelineV2 = ({ babyId, refreshTrigger, initialDate, feedTimerTypes, onLat
   const [isLoadingActivities, setIsLoadingActivities] = useState<boolean>(false);
   const [isFetchAnimated, setIsFetchAnimated] = useState<boolean>(true);
   const [breastMilkBalance, setBreastMilkBalance] = useState<string | undefined>(undefined);
-  const lastRefreshTimestamp = useRef<number>(Date.now());
-  const wasIdle = useRef<boolean>(false);
   const prevRefreshTrigger = useRef<number>(refreshTrigger ?? 0);
 
   const activityCache = useActivityCache();
@@ -113,7 +113,6 @@ const TimelineV2 = ({ babyId, refreshTrigger, initialDate, feedTimerTypes, onLat
       const result = await activityCache.fetchWindow(babyId, date, 1);
       setDateFilteredActivities(result.activities);
       setWindowActivities(result.allActivities);
-      lastRefreshTimestamp.current = Date.now();
 
       // Only emit status when today is within the fetched window (prevents stale status on past dates)
       const todayKey = activityCache.toDateKey(new Date());
@@ -153,7 +152,6 @@ const TimelineV2 = ({ babyId, refreshTrigger, initialDate, feedTimerTypes, onLat
         ...(activityCache.getActivitiesForDate(activityCache.toDateKey(nextDay)) || []),
       ];
       setWindowActivities(windowActs);
-      lastRefreshTimestamp.current = Date.now();
 
       // Only emit status when refreshing today's data. Emit the full window so
       // a nursing session that straddles midnight groups with its earlier row
@@ -288,40 +286,9 @@ const TimelineV2 = ({ babyId, refreshTrigger, initialDate, feedTimerTypes, onLat
     }
   }, [isHeatmapVisible, selectedDate, babyId]);
 
-  // Single polling loop — replaces both parent and child polling
-  useEffect(() => {
-    if (!babyId) return;
-
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === 'visible') {
-        refreshCurrentDay();
-      }
-    };
-
-    const poll = setInterval(() => {
-      const idleThreshold = 5 * 60 * 1000; // 5 minutes
-      const activeRefreshRate = 30 * 1000; // 30 seconds
-
-      const idleTime = Date.now() - parseInt(localStorage.getItem('unlockTime') || `${Date.now()}`);
-      const isCurrentlyIdle = idleTime >= idleThreshold;
-      const timeSinceLastRefresh = Date.now() - lastRefreshTimestamp.current;
-
-      if (wasIdle.current && !isCurrentlyIdle) {
-        refreshCurrentDay();
-      } else if (!isCurrentlyIdle && timeSinceLastRefresh > activeRefreshRate) {
-        refreshCurrentDay();
-      }
-
-      wasIdle.current = isCurrentlyIdle;
-    }, 10000);
-
-    window.addEventListener('visibilitychange', handleVisibilityChange);
-
-    return () => {
-      clearInterval(poll);
-      window.removeEventListener('visibilitychange', handleVisibilityChange);
-    };
-  }, [babyId, refreshCurrentDay]);
+  // Single polling loop (#297): keeps picking up writes from other devices and
+  // the hooks API while the page is visible, even with nobody touching it.
+  useLiveRefresh(refreshCurrentDay, TIMELINE_REFRESH_MS, !!babyId);
 
   const sortedActivities = useMemo(() => {
     // Filter out breast-milk-adjustment activities when tracking is disabled
