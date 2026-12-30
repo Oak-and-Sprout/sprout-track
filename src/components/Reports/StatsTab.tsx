@@ -14,6 +14,7 @@ import {
   MedicineStat,
 } from './reports.types';
 import { countBreastFeedSessions, BreastFeedLike } from '@/src/utils/feedSessionUtils';
+import { aggregateSolids } from '@/src/utils/feedStatsUtils';
 import SleepStatsSection from './SleepStatsSection';
 import FeedingStatsSection from './FeedingStatsSection';
 import DiaperStatsSection from './DiaperStatsSection';
@@ -200,10 +201,6 @@ const StatsTab: React.FC<StatsTabProps> = ({
     let rightBreastCount = 0;
     // Collected so linked/paired side entries count as one session (issue #198)
     const breastFeedRows: BreastFeedLike[] = [];
-    let solidsFeedCount = 0;
-    const solidsAmounts: Record<string, number> = {};
-    // Track by food type for averages
-    const solidsByFood: Record<string, { count: number; totalAmount: number; unit: string }> = {};
 
     // Diaper tracking
     let totalDiaperChanges = 0;
@@ -333,7 +330,7 @@ const StatsTab: React.FC<StatsTabProps> = ({
       if ('type' in activity && 'time' in activity) {
         const activityType = (activity as any).type;
 
-        if (activityType === 'BOTTLE' || activityType === 'BREAST' || activityType === 'SOLIDS') {
+        if (activityType === 'BOTTLE' || activityType === 'BREAST') {
           // BREAST rows are counted per session after the loop
           if (activityType !== 'BREAST') totalFeeds++;
 
@@ -369,22 +366,6 @@ const StatsTab: React.FC<StatsTabProps> = ({
             } else if (feedActivity.side === 'RIGHT') {
               rightBreastMinutes += feedMinutes;
               rightBreastCount++;
-            }
-          } else if (activityType === 'SOLIDS') {
-            solidsFeedCount++;
-            const feedActivity = activity as any;
-            if (feedActivity.amount) {
-              const unit = feedActivity.unitAbbr || 'g';
-              if (!solidsAmounts[unit]) solidsAmounts[unit] = 0;
-              solidsAmounts[unit] += feedActivity.amount;
-
-              // Track by food type
-              const foodType = feedActivity.food || 'Uncategorized';
-              if (!solidsByFood[foodType]) {
-                solidsByFood[foodType] = { count: 0, totalAmount: 0, unit };
-              }
-              solidsByFood[foodType].count++;
-              solidsByFood[foodType].totalAmount += feedActivity.amount;
             }
           }
         }
@@ -559,12 +540,9 @@ const StatsTab: React.FC<StatsTabProps> = ({
     const avgLeftBreastMinutes = leftBreastCount > 0 ? Math.round(leftBreastMinutes / leftBreastCount) : 0;
     const avgRightBreastMinutes = rightBreastCount > 0 ? Math.round(rightBreastMinutes / rightBreastCount) : 0;
 
-    const solidsAvgByFood = Object.entries(solidsByFood).map(([food, data]) => ({
-      food,
-      avgAmount: data.count > 0 ? data.totalAmount / data.count : 0,
-      unit: data.unit,
-      count: data.count,
-    })).sort((a, b) => b.count - a.count);
+    // Solids are food logs now (legacy SOLIDS feeds are converted at startup, #295)
+    const solids = aggregateSolids(activities);
+    totalFeeds += solids.count;
 
     // Calculate average diapers per day
     const avgWetPerDay = daysInRange > 0 ? Math.round((wetCount / daysInRange) * 10) / 10 : 0;
@@ -622,7 +600,7 @@ const StatsTab: React.FC<StatsTabProps> = ({
           avgLeftMinutes: avgLeftBreastMinutes,
           avgRightMinutes: avgRightBreastMinutes,
         },
-        solidsFeeds: { count: solidsFeedCount, amounts: solidsAmounts, avgByFood: solidsAvgByFood },
+        solidsFeeds: solids,
       },
       diaper: {
         totalChanges: totalDiaperChanges,
