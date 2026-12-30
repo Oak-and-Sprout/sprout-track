@@ -38,12 +38,18 @@
 - The reference endpoint now returns `doseMinTime` for medicines and supplements (`DD:HH:MM`, or `null` when no minimum interval is set), so integrations can work out when the next dose is allowed - Thank you **Boisti13**!
 - Read, write and batch rate limits are now set by the system administrator under Webhook API in the Family Manager's App Configuration
 
+#### Postgres
+
+- Backups taken on Postgres now include every table. Food logs, the food list, allergens, photo records, WHO growth data and a few others were previously left out
+- Restoring a SQLite backup into Postgres now brings the same tables across, and no longer drops the family's settings, which left the restored family unable to log in
+
 #### Security
 
 - Fixed the first-run "restore a backup" endpoints staying open after setup: any logged-in caretaker could restore over or migrate the database. They now work only on a fresh instance (or for a system administrator), and never in SaaS mode or with a setup invitation - Reported by **Efe Çam** ([the-arma-of-owl](https://github.com/the-arma-of-owl))
 
 ### Upgrade notes
 
+- **Postgres backups:** backups taken on Postgres before this version are missing the tables listed above. Take a fresh backup after upgrading.
 - **Webhook rate limits:** `HOOKS_RATE_LIMIT_READS_PER_MINUTE` and `HOOKS_RATE_LIMIT_WRITES_PER_MINUTE` are no longer read. If you raised them in 1.6.8, set the limits again in the Family Manager's App Configuration.
 - **Week start:** existing families keep Sunday as the first day of the week. The weekly bath charts previously always started on Monday, so they now start on Sunday until you change the setting.
 
