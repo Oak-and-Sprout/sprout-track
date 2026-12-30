@@ -94,7 +94,7 @@ const ENV_DEFAULTS = [
   },
   {
     key: 'APP_VERSION',
-    default: '1.6.8',
+    default: '1.6.9',
     comment: 'Application version'
   },
   {
