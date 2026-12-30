@@ -8,11 +8,14 @@
  */
 
 import Database from 'better-sqlite3';
+import { Prisma } from '@prisma/client';
 import prisma from '../db';
 
 // Tables in dependency order (parents before children)
-// Junction/child tables come after their parent tables
-const TABLE_IMPORT_ORDER = [
+// Junction/child tables come after their parent tables.
+// Every model in prisma/schema.prisma must be listed here: this list drives the
+// PostgreSQL export and every import (tests/db-backup-schema-coverage.test.ts).
+export const TABLE_IMPORT_ORDER = [
   // Standalone tables (no foreign keys to other app tables)
   'Unit',
   'AppConfig',
@@ -24,6 +27,12 @@ const TABLE_IMPORT_ORDER = [
   'CdcLengthForAge',
   'CdcStatureForAge',
   'CdcHeadCircumferenceForAge',
+  'WhoWeightForAge',
+  'WhoLengthForAge',
+  'WhoHeadCircumferenceForAge',
+  'ShortLink',
+  'ShortLinkClick',
+  'Pageview',
   'BetaSubscriber',
   'BetaCampaign',
 
@@ -34,10 +43,12 @@ const TABLE_IMPORT_ORDER = [
   'Baby',
   'Settings',
   'Contact',
+  'GiftCode',
 
   // Family membership
   'FamilyMember',
   'FamilySetup',
+  'ExternalImportRecord',
 
   // Activity logs (depend on Baby, Caretaker, Family)
   'SleepLog',
@@ -52,6 +63,18 @@ const TABLE_IMPORT_ORDER = [
   'BathLog',
   'Measurement',
   'ActiveBreastFeed',
+  'ActiveActivity',
+
+  // Food (Food before FoodLog)
+  'Food',
+  'FoodLog',
+  'BabyAllergen',
+
+  // Photos (Photo before its links and favorites)
+  'Photo',
+  'PhotoLog',
+  'PhotoLink',
+  'PhotoFavorite',
 
   // Medicine (Medicine before MedicineLog)
   'Medicine',
@@ -74,9 +97,11 @@ const TABLE_IMPORT_ORDER = [
 
   // Feedback
   'Feedback',
+  'FeedbackAttachment',
 
   // Push notifications
   'PushSubscription',
+  'DeviceToken',
   'NotificationPreference',
   'NotificationLog',
 
@@ -84,77 +109,25 @@ const TABLE_IMPORT_ORDER = [
   'ApiKey',
 ];
 
-// Boolean columns per table that need conversion from SQLite integers (0/1) to booleans
-const BOOLEAN_COLUMNS: Record<string, string[]> = {
-  Account: ['verified', 'betaparticipant', 'closed'],
-  Family: ['isActive'],
-  Baby: ['inactive'],
-  Caretaker: ['inactive'],
-  Settings: ['enableDebugTimer', 'enableDebugTimezone', 'enableBreastMilkTracking'],
-  BathLog: ['soapUsed', 'shampooUsed'],
-  DiaperLog: ['blowout', 'creamApplied'],
-  CalendarEvent: ['allDay', 'recurring', 'notificationSent'],
-  Medicine: ['active', 'isSupplement'],
-  BetaSubscriber: ['isOptedIn'],
-  BetaCampaign: ['isActive'],
-  Feedback: ['viewed'],
-  NotificationConfig: ['enabled'],
-  AppConfig: ['enableHttps'],
-  EmailConfig: ['enableTls', 'allowSelfSignedCert'],
-  NotificationPreference: ['enabled'],
-  NotificationLog: ['success'],
-  ActiveBreastFeed: ['isPaused'],
-  ApiKey: ['revoked'],
-};
-
-// Date columns per table that need conversion from SQLite strings to Date objects
-// Only listing columns that are NOT auto-managed by Prisma (createdAt/updatedAt)
-const DATE_COLUMNS: Record<string, string[]> = {
-  Account: ['passwordResetExpires', 'planExpires', 'trialEnds', 'closedAt', 'createdAt', 'updatedAt'],
-  Family: ['createdAt', 'updatedAt'],
-  FamilyMember: ['joinedAt'],
-  Baby: ['birthDate', 'createdAt', 'updatedAt', 'deletedAt'],
-  Caretaker: ['createdAt', 'updatedAt', 'deletedAt'],
-  SleepLog: ['startTime', 'endTime', 'createdAt', 'updatedAt', 'deletedAt'],
-  FeedLog: ['time', 'startTime', 'endTime', 'createdAt', 'updatedAt', 'deletedAt'],
-  DiaperLog: ['time', 'createdAt', 'updatedAt', 'deletedAt'],
-  MoodLog: ['time', 'createdAt', 'updatedAt', 'deletedAt'],
-  Note: ['time', 'createdAt', 'updatedAt', 'deletedAt'],
-  Settings: ['createdAt', 'updatedAt'],
-  Milestone: ['date', 'createdAt', 'updatedAt', 'deletedAt'],
-  PumpLog: ['startTime', 'endTime', 'createdAt', 'updatedAt', 'deletedAt'],
-  BreastMilkAdjustment: ['time', 'createdAt', 'updatedAt', 'deletedAt'],
-  PlayLog: ['startTime', 'endTime', 'createdAt', 'updatedAt', 'deletedAt'],
-  BathLog: ['time', 'createdAt', 'updatedAt', 'deletedAt'],
-  Measurement: ['date', 'createdAt', 'updatedAt', 'deletedAt'],
-  Contact: ['createdAt', 'updatedAt', 'deletedAt'],
-  CalendarEvent: ['startTime', 'endTime', 'recurrenceEnd', 'createdAt', 'updatedAt', 'deletedAt'],
-  Medicine: ['createdAt', 'updatedAt', 'deletedAt'],
-  MedicineLog: ['time', 'createdAt', 'updatedAt', 'deletedAt'],
-  VaccineLog: ['time', 'createdAt', 'updatedAt', 'deletedAt'],
-  VaccineDocument: ['createdAt', 'updatedAt'],
-  FamilySetup: ['expiresAt', 'createdAt', 'updatedAt'],
-  BetaSubscriber: ['optedOutAt', 'createdAt', 'updatedAt', 'deletedAt'],
-  BetaCampaign: ['scheduledAt', 'sentAt', 'createdAt', 'updatedAt', 'deletedAt'],
-  BetaCampaignEmail: ['sentAt', 'deliveredAt', 'openedAt', 'clickedAt'],
-  AppConfig: ['updatedAt'],
-  EmailConfig: ['updatedAt'],
-  NotificationConfig: ['updatedAt'],
-  DemoTracker: ['dateRangeStart', 'dateRangeEnd', 'generatedAt', 'lastAccessedAt'],
-  Feedback: ['submittedAt', 'createdAt', 'updatedAt', 'deletedAt'],
-  PushSubscription: ['lastFailureAt', 'lastSuccessAt', 'createdAt', 'updatedAt'],
-  NotificationPreference: ['lastTimerNotifiedAt', 'createdAt', 'updatedAt'],
-  NotificationLog: ['createdAt'],
-  ActiveBreastFeed: ['currentSideStartTime', 'sessionStartTime', 'createdAt', 'updatedAt'],
-  ApiKey: ['lastUsedAt', 'expiresAt', 'createdAt', 'updatedAt'],
-  Unit: ['createdAt', 'updatedAt'],
-};
+// Boolean and DateTime columns per table, read from the Prisma schema so a new
+// column can't be forgotten. SQLite stores them as 0/1 and as strings, and JSON
+// backups carry dates as strings; PostgreSQL rejects both.
+function columnsOfType(type: string): Record<string, string[]> {
+  return Object.fromEntries(
+    Prisma.dmmf.datamodel.models.map((model) => [
+      model.name,
+      model.fields.filter((field) => field.type === type).map((field) => field.name),
+    ])
+  );
+}
+const BOOLEAN_COLUMNS = columnsOfType('Boolean');
+const DATE_COLUMNS = columnsOfType('DateTime');
 
 /**
  * Convert SQLite row data for a given table to proper types.
  * SQLite stores booleans as 0/1 and dates as strings.
  */
-function convertRow(tableName: string, row: Record<string, any>): Record<string, any> {
+export function convertRow(tableName: string, row: Record<string, any>): Record<string, any> {
   const converted = { ...row };
 
   // Convert boolean columns
