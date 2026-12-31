@@ -1,5 +1,3 @@
-import type { NextConfig } from 'next';
-
 /**
  * Keep the Prisma client and its driver adapters out of the Next/Turbopack
  * server bundle so they are `require`d from `node_modules` at runtime.
@@ -20,8 +18,13 @@ import type { NextConfig } from 'next';
  *
  * Marking these packages external makes the runtime-regenerated client the one
  * that actually loads, so a single image serves both sqlite and postgresql.
+ *
+ * Plain JS on purpose (issue #282): `next start` needs the 91 MB SWC compiler to
+ * read a .ts config, and the Docker image doesn't ship it.
+ *
+ * @type {import('next').NextConfig}
  */
-const nextConfig: NextConfig = {
+const nextConfig = {
   serverExternalPackages: [
     // The main client is imported as `@prisma/client`; the log client is
     // generated to a custom output and imported directly as `.prisma/log-client`

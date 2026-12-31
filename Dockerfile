@@ -89,13 +89,26 @@ ENV LOG_DATABASE_URL="file:/db/baby-tracker-logs.db"
 RUN npm run build
 
 # Drop everything the running container doesn't need: dev dependencies, the
-# Next.js build cache, and the glibc binaries npm installs next to the musl ones
-# (package-lock.json has no libc field for it to filter on)
+# Next.js build cache, the SWC compiler, the glibc binaries npm installs next to
+# the musl ones (package-lock.json has no libc field for it to filter on), README
+# images, source maps (except Prisma's, which keeps startup errors readable), the
+# SQLite sources, and Prisma engines for databases the app doesn't support.
+# Keep @img/sharp-wasm32: sharp falls back to it on x64 CPUs without x86-64-v2.
 RUN npm prune --omit=dev && \
-    rm -rf .next/cache \
-      node_modules/@next/swc-linux-*-gnu \
+    rm -rf .next/cache public/readme \
+      node_modules/@next/swc-* \
       node_modules/@img/sharp-linux-* \
-      node_modules/@img/sharp-libvips-linux-*
+      node_modules/@img/sharp-libvips-linux-* && \
+    find node_modules .next -type f -name '*.map' \
+      ! -path '*/@prisma/client/runtime/client.js.map' -delete && \
+    find node_modules -type d -path '*/better-sqlite3/deps' -prune -exec rm -rf {} + && \
+    find node_modules/@prisma/client/runtime -type f \
+      \( -name '*mysql*' -o -name '*sqlserver*' -o -name '*cockroachdb*' \) -delete
+
+# .next/node_modules links to every package the server loads at runtime. A broken
+# link means the prune removed one of them, so fail here instead of on a request.
+RUN broken=$(find -L .next/node_modules -type l -maxdepth 2) && \
+    if [ -n "$broken" ]; then echo "Missing runtime packages:" $broken && exit 1; fi
 
 # ---------------------------------------------------
 # Runner: the published image

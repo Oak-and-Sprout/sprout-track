@@ -46,7 +46,7 @@ Sprout Track is a Next.js baby tracking application using the App Router. The co
 ├── docker-compose.yml           # Container orchestration (SQLite)
 ├── docker-compose.postgres.yml  # Container orchestration (PostgreSQL)
 ├── CLAUDE.md                    # Development rules and conventions
-├── next.config.ts               # Marks Prisma client/adapters external so one image serves SQLite+PostgreSQL (issue #266)
+├── next.config.mjs              # Marks Prisma client/adapters external so one image serves SQLite+PostgreSQL (issue #266)
 └── tailwind.config.js           # Tailwind configuration
 ```
 

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import nextConfig from '@/next.config';
+import nextConfig from '@/next.config.mjs';
 
 /**
  * Regression guard for issue #266.
