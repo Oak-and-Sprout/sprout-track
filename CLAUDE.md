@@ -37,7 +37,7 @@ already bitten us in production, so treat the following as hard rules and see
 - **The generated client freezes its `activeProvider` at `prisma generate`
   time** (it can’t come from an env var). The single Docker image is generated
   for sqlite at build, then `docker-startup.sh` rewrites the schema to the runtime
-  `DATABASE_PROVIDER` and regenerates. `next.config.ts` marks the Prisma clients +
+  `DATABASE_PROVIDER` and regenerates. `next.config.mjs` marks the Prisma clients +
   driver adapters as `serverExternalPackages` so Turbopack doesn’t inline the
   build-time client — the runtime-regenerated one must be the one that loads
   (issue #266). Never remove those entries; `tests/next-config-prisma-external.test.ts`

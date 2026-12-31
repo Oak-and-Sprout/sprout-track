@@ -1,19 +1,15 @@
-# Use Node.js LTS as the base image
-FROM node:22-alpine
+# ---------------------------------------------------
+# Builder: compilers, dev dependencies and caches stay in this stage
+# ---------------------------------------------------
+FROM node:22-alpine AS builder
 
 # Build arguments
 ARG ENABLE_NOTIFICATIONS=true
 ARG DATABASE_PROVIDER=sqlite
 
-# Install system packages:
-# - tzdata: timezone support
-# - openssl: ENC_HASH generation
-# - dcron: notification cron jobs
-# - curl: healthcheck
-# - postgresql-client: pg_isready for PostgreSQL healthchecks
+# - openssl: lets Prisma detect which schema engine to download
 # - python3 make g++: build tools for better-sqlite3 native module
-RUN apk add --no-cache tzdata openssl dcron curl postgresql-client \
-    python3 make g++
+RUN apk add --no-cache openssl python3 make g++
 
 # Set working directory
 WORKDIR /app
@@ -32,7 +28,7 @@ COPY scripts/prisma-provider.js ./scripts/
 RUN npm ci
 
 # Disable Next.js telemetry
-RUN npm exec next telemetry disable
+ENV NEXT_TELEMETRY_DISABLED=1
 
 # Configure Prisma for the target database provider and generate clients
 ENV DATABASE_PROVIDER=${DATABASE_PROVIDER}
@@ -82,7 +78,8 @@ RUN mkdir -p /app/env && \
     # Create symlink so Next.js can find the env file at build time and runtime
     ln -sf /app/env/.env /app/.env
 
-# Build-time placeholder database URLs (also the runtime SQLite defaults).
+# Build-time placeholder database URLs (also the runtime SQLite defaults, so
+# keep them in sync with the runner stage).
 # docker-startup.sh treats these exact values as placeholders, so runtime env
 # and the persisted env file always win over them.
 ENV DATABASE_URL="file:/db/baby-tracker.db"
@@ -91,10 +88,56 @@ ENV LOG_DATABASE_URL="file:/db/baby-tracker-logs.db"
 # Build the application
 RUN npm run build
 
-# Remove build-only dependencies to reduce image size
-RUN apk del python3 make g++
+# Drop everything the running container doesn't need: dev dependencies, the
+# Next.js build cache, the SWC compiler, the glibc binaries npm installs next to
+# the musl ones (package-lock.json has no libc field for it to filter on), README
+# images, source maps (except Prisma's, which keeps startup errors readable), the
+# SQLite sources, and Prisma engines for databases the app doesn't support.
+# Keep @img/sharp-wasm32: sharp falls back to it on x64 CPUs without x86-64-v2.
+RUN npm prune --omit=dev && \
+    rm -rf .next/cache public/readme \
+      node_modules/@next/swc-* \
+      node_modules/@img/sharp-linux-* \
+      node_modules/@img/sharp-libvips-linux-* && \
+    find node_modules .next -type f -name '*.map' \
+      ! -path '*/@prisma/client/runtime/client.js.map' -delete && \
+    find node_modules -type d -path '*/better-sqlite3/deps' -prune -exec rm -rf {} + && \
+    find node_modules/@prisma/client/runtime -type f \
+      \( -name '*mysql*' -o -name '*sqlserver*' -o -name '*cockroachdb*' \) -delete
+
+# .next/node_modules links to every package the server loads at runtime. A broken
+# link means the prune removed one of them, so fail here instead of on a request.
+RUN broken=$(find -L .next/node_modules -type l -maxdepth 2) && \
+    if [ -n "$broken" ]; then echo "Missing runtime packages:" $broken && exit 1; fi
+
+# ---------------------------------------------------
+# Runner: the published image
+# ---------------------------------------------------
+FROM node:22-alpine
+
+# Build arguments (ARGs don't carry over between stages)
+ARG ENABLE_NOTIFICATIONS=true
+ARG DATABASE_PROVIDER=sqlite
+
+# Install system packages:
+# - tzdata: timezone support
+# - openssl: ENC_HASH generation
+# - dcron: notification cron jobs
+# - curl: healthcheck
+# - postgresql-client: pg_isready for PostgreSQL healthchecks
+RUN apk add --no-cache tzdata openssl dcron curl postgresql-client
+
+WORKDIR /app
+
+# Prisma CLI, tsx, scripts and prisma/ are all used by docker-startup.sh, which
+# regenerates the clients for the runtime DATABASE_PROVIDER on every start
+COPY --from=builder /app ./
 
 # Set environment variables
+ENV DATABASE_PROVIDER=${DATABASE_PROVIDER}
+ENV DATABASE_URL="file:/db/baby-tracker.db"
+ENV LOG_DATABASE_URL="file:/db/baby-tracker-logs.db"
+ENV NEXT_TELEMETRY_DISABLED=1
 ENV NODE_ENV=production
 ENV PORT=3000
 ENV TZ=UTC

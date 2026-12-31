@@ -269,7 +269,7 @@ built, migrated, and connected — the ones that have bitten this codebase:
   `new PrismaClient()` throws. One-off scripts must pass an adapter too.
 - **`activeProvider` is frozen into the generated client** at `prisma generate`
   time and cannot come from an env var. Because a single Docker image is built for
-  sqlite and switched at runtime, `next.config.ts` marks the Prisma clients and
+  sqlite and switched at runtime, `next.config.mjs` marks the Prisma clients and
   driver adapters as `serverExternalPackages` so Turbopack does not inline the
   build-time client — otherwise a PostgreSQL container loads the stale sqlite
   client and throws `PrismaClientInitializationError` (issue #266). See
