@@ -10,6 +10,7 @@ A flexible toast notification component for displaying temporary messages, alert
 - Dark mode support
 - Accessible with proper ARIA attributes
 - Responsive design for mobile and desktop
+- Safe-area-aware top positioning and narrow-screen side margins
 - Customizable icons and actions
 - Smooth enter/exit animations
 
