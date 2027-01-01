@@ -44,3 +44,30 @@ html.dark .date-time-picker-popover div {
 html.dark .date-time-picker-popover .react-calendar {
   background-color: #1f2937 ;
 }
+
+/* Use platform time entry on touch browsers, including standalone iOS. */
+.date-time-picker-touch-time {
+  display: none;
+}
+@media (pointer: coarse) {
+  .date-time-picker-button.date-time-picker-desktop-trigger,
+  .date-time-picker-popover.date-time-picker-desktop-content {
+    display: none;
+  }
+  .date-time-picker-touch-time {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    border: 1px solid #6b728066;
+    border-radius: 0.375rem;
+    padding-inline: 0.5rem;
+    min-height: 2.5rem;
+  }
+  .date-time-picker-native-time {
+    min-width: 0;
+    min-height: 2.5rem;
+    color: inherit;
+    background: transparent;
+    font-size: 16px;
+  }
+}

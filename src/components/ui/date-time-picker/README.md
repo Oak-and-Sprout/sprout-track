@@ -1,12 +1,12 @@
 # DateTimePicker Component
 
-A modern, accessible date and time picker component for the Baby Tracker application that combines a calendar for date selection and a touch-friendly time picker with swipe controls.
+A date and time picker combining a calendar with the platform time input on coarse-pointer devices and the existing clock popover on other devices.
 
 ## Features
 
-- Two separate buttons for date and time selection
+- Separate controls for date and time selection
 - Calendar component for date selection in a popover
-- iOS-style time picker with touch/swipe controls in a popover
+- Native time input on coarse-pointer devices; existing clock popover on other devices
 - Automatic closing of date popover when a date is selected
 - Time popover closes when clicking outside
 - Fixed dimensions for consistent UI (360px height, 350px width)
@@ -58,7 +58,8 @@ Main component for selecting both date and time with a user-friendly interface.
 - Displays two buttons side by side, one for date and one for time
 - Each button shows an icon and the currently selected value
 - Clicking the date button opens a calendar popover
-- Clicking the time button opens a time picker popover
+- On coarse-pointer devices, the time control opens the platform picker. The picker follows the browser/device locale.
+- On other devices, clicking the time button opens the existing time picker popover.
 - Selecting a date automatically closes the calendar popover
 - Time picker popover closes when clicking outside
 - Both popovers have fixed dimensions for consistent UI
@@ -70,7 +71,7 @@ The component combines several UI components:
 1. Button components for triggering the date and time popovers
 2. Popover components for displaying the selection interfaces
 3. Calendar component for date selection
-4. TimeEntry component for time selection with touch controls
+4. Native time input on coarse-pointer devices, or TimeEntry in the existing popover
 
 The component handles:
 - Maintaining internal state for the selected date/time
