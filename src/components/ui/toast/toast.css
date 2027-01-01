@@ -58,6 +58,7 @@ html.dark .toast-dark-error {
 .toast-container {
   position: fixed;
   top: 1rem;
+  top: calc(1rem + env(safe-area-inset-top, 0px));
   left: 50%;
   transform: translateX(-50%);
   z-index: 9999;
@@ -77,8 +78,12 @@ html.dark .toast-dark-error {
 @media (max-width: 640px) {
   .toast-container {
     top: 0.5rem;
+    top: calc(0.5rem + env(safe-area-inset-top, 0px));
     left: 0.5rem;
+    left: calc(0.5rem + env(safe-area-inset-left, 0px));
     right: 0.5rem;
+    right: calc(0.5rem + env(safe-area-inset-right, 0px));
+    width: auto;
     transform: none;
     max-width: none;
   }
