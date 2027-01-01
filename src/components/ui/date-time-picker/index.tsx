@@ -165,12 +165,33 @@ export function DateTimePicker({
         </PopoverContent>
       </Popover>
       
-      {/* Time Button with Popover */}
+      {/* Touch devices use their system time picker. The desktop clock's
+          focus trap can open a keyboard and obscure the dialog on iOS. */}
+      <label className="date-time-picker-touch-time">
+        <Clock className="h-4 w-4 date-time-picker-clock-icon" aria-hidden="true" />
+        <input
+          className="date-time-picker-native-time"
+          type="time"
+          aria-label={t('Select time')}
+          disabled={disabled}
+          value={date ? `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}` : ''}
+          onChange={(event) => {
+            const time = event.currentTarget.value;
+            if (!/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/.test(time)) return;
+            const [hours, minutes] = time.split(':').map(Number);
+            const updatedDate = date ? new Date(date) : new Date();
+            updatedDate.setHours(hours, minutes, 0, 0);
+            handleTimeChange(updatedDate);
+          }}
+        />
+      </label>
+
+      {/* Desktop time button and clock */}
       <Popover open={timeOpen} onOpenChange={setTimeOpen}>
         <PopoverTrigger asChild>
           <Button
             variant="outline"
-            className={cn(dateTimePickerButtonStyles, "date-time-picker-button")}
+            className={cn(dateTimePickerButtonStyles, "date-time-picker-button date-time-picker-desktop-trigger")}
             disabled={disabled}
           >
             <Clock className="h-4 w-4 date-time-picker-clock-icon" aria-hidden="true" />
@@ -178,7 +199,7 @@ export function DateTimePicker({
           </Button>
         </PopoverTrigger>
         <PopoverContent 
-          className={cn(dateTimePickerPopoverContentStyles, "date-time-picker-popover")}
+          className={cn(dateTimePickerPopoverContentStyles, "date-time-picker-popover date-time-picker-desktop-content")}
           align="start"
           sideOffset={4}
         >
